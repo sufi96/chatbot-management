@@ -325,4 +325,32 @@ legal advice", $bot->fresh()->guard_topics);
 
         $this->safetyTab($this->editor())->assertSee('exempt · by Sufi');
     }
+
+    public function test_the_transcript_carries_a_withheld_answer(): void
+    {
+        $user = $this->editor();
+        $this->bot();
+        ChatConversation::create(['id' => 'conv_1', 'bot_id' => 'bot_1', 'session_id' => 's1', 'origin' => '']);
+        ChatMessage::create([
+            'id' => 'msg_1', 'conversation_id' => 'conv_1', 'sender' => 'assistant',
+            'content' => 'Sorry, I cannot share that.', 'guard_flag' => 'bot_rule',
+            'withheld_content' => 'Salaries are RM9000.',
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('logs.transcript', 'conv_1'))
+            ->assertOk()
+            ->assertJsonPath('messages.0.withheld_content', 'Salaries are RM9000.')
+            ->assertJsonPath('messages.0.guard_flag', 'bot_rule');
+    }
+
+    public function test_the_conversations_page_names_the_bot_layer_and_shows_a_withheld_answer(): void
+    {
+        $this->actingAs($this->editor())
+            ->get(route('logs.index'))
+            ->assertOk()
+            ->assertSee("Blocked by this bot's rules", false)
+            ->assertSee('Bot rules could not be checked', false)
+            ->assertSee('Withheld answer', false);
+    }
 }

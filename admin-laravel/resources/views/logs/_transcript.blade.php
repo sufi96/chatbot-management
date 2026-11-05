@@ -390,10 +390,35 @@
                             flag.textContent = 'Prompt injection: worded to override the bot';
                         } else if (msg.guard_flag === 'prompt_leak') {
                             flag.textContent = 'Prompt leak: the reply began reciting its instructions';
+                        } else if (msg.guard_flag === 'bot_rule') {
+                            flag.textContent = "Blocked by this bot's rules";
+                        } else if (msg.guard_flag === 'check_failed') {
+                            flag.textContent = 'Bot rules could not be checked, so it was refused to be safe';
                         } else {
                             flag.textContent = (isUser ? 'Refused by the guard: ' : 'Flagged by the guard: ') + msg.guard_flag;
                         }
                         wrapper.appendChild(flag);
+                    }
+
+                    // An answer an output rule replaced: the visitor got the
+                    // refusal, and what the model actually said is kept here.
+                    if (!isUser && msg.withheld_content) {
+                        var withheld = document.createElement('details');
+                        withheld.className = 'mt-1';
+                        withheld.style.maxWidth = '78%';
+                        withheld.style.fontSize = '0.75rem';
+                        var summary = document.createElement('summary');
+                        summary.className = 'text-muted';
+                        summary.textContent = 'Withheld answer';
+                        var body = document.createElement('div');
+                        body.className = 'p-2 mt-1';
+                        body.style.whiteSpace = 'pre-wrap';
+                        body.style.border = '1px dashed var(--border-strong)';
+                        body.style.borderRadius = 'var(--r-sm)';
+                        body.textContent = msg.withheld_content;
+                        withheld.appendChild(summary);
+                        withheld.appendChild(body);
+                        wrapper.appendChild(withheld);
                     }
 
                     // The grounding check found a claim its material did not back.

@@ -176,6 +176,19 @@ class WelcomeScreenTest extends TestCase
             ->assertSee(route('bots.welcome-image', 'bot_1'), false);
     }
 
+    public function test_the_preview_opens_on_main_before_online_offline_and_embed(): void
+    {
+        $html = $this->actingAs($this->editor)->withSession(['active_system_id' => 'sys_test'])
+            ->get(route('bots.edit', 'bot_1'))
+            ->assertOk()
+            ->assertSeeInOrder(['>Main</button>', '>Online</button>', '>Offline</button>', '>Embed</button>'], false)
+            ->getContent();
+
+        $this->assertMatchesRegularExpression('/class="nav-link active" id="previewMainTab"/', $html);
+        $this->assertStringContainsString('class="tab-pane fade show active is-main" id="pane-preview"', $html);
+        $this->assertSame(2, substr_count($html, 'pv-convo-only"'));
+    }
+
     public function test_a_new_bot_form_has_no_welcome_card(): void
     {
         $this->actingAs($this->editor)->withSession(['active_system_id' => 'sys_test'])

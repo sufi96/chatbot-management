@@ -485,9 +485,16 @@
                 <div class="card overflow-hidden">
                     <div class="card-header p-0">
                         <ul class="nav nav-tabs px-2 pt-2" role="tablist" style="border-bottom: 0;">
+                            {{-- Main and Online draw the same pane: Main is the widget as
+                                 it opens, before the visitor's first message, and Online is
+                                 a conversation under way. --}}
                             <li class="nav-item" role="presentation">
-                                <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#pane-preview" data-sync="online"
-                                        type="button" role="tab" aria-controls="pane-preview" aria-selected="true">Online</button>
+                                <button class="nav-link active" id="previewMainTab" data-bs-toggle="tab" data-bs-target="#pane-preview" data-preview-mode="main"
+                                        type="button" role="tab" aria-controls="pane-preview" aria-selected="true">Main</button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-preview" data-sync="online" data-preview-mode="chat"
+                                        type="button" role="tab" aria-controls="pane-preview" aria-selected="false">Online</button>
                             </li>
                             <li class="nav-item" role="presentation">
                                 <button class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-offline" data-sync="offline"
@@ -505,8 +512,10 @@
                         {{-- Preview: reflects what you are typing, before you save.
                              It renders the customer-facing widget, so it keeps the
                              bot's own brand colour rather than the console palette. --}}
-                        <div class="tab-pane fade show active" id="pane-preview" role="tabpanel">
+                        <div class="tab-pane fade show active is-main" id="pane-preview" role="tabpanel">
                             <style>
+                                /* Main: the widget before the first message, so no sample exchange. */
+                                #pane-preview.is-main .pv-convo-only { display: none !important; }
                                 /* The widget's cutout-in-a-circle, for the preview. The picture
                                    sits in a clip whose bottom is the circle's lower half, so it
                                    rises out of the top. Outside a cutout the clip does nothing. */
@@ -570,14 +579,14 @@
                                         </div>
                                     </div>
 
-                                    <div class="align-self-end" style="max-width: 82%;">
+                                    <div class="align-self-end pv-convo-only" style="max-width: 82%;">
                                         <div id="prevUserMsg"
                                              style="background-color: {{ $bot->widget_primary_color ?: '#1f2937' }}; color: #ffffff; border-radius: 10px 10px 3px 10px; padding: 0.5rem 0.75rem; font-size: 0.78125rem; line-height: 1.5;">
                                             Can you tell me more about your pricing?
                                         </div>
                                     </div>
 
-                                    <div class="d-flex align-items-center gap-2" style="max-width: 88%;">
+                                    <div class="d-flex align-items-center gap-2 pv-convo-only" style="max-width: 88%;">
                                         <div style="width: 24px; height: 24px; flex-shrink: 0;"></div>
                                         <div style="background: #ffffff; color: #71717a; border: 1px solid #e4e4e7; border-radius: 10px 10px 10px 3px; padding: 0.4375rem 0.75rem; font-size: 0.75rem;">
                                             <span id="prevThinkingText">Reading your message...</span>
@@ -863,11 +872,23 @@
 
     // The settings' Online / Offline switch and the preview's tabs of the same
     // name move together, so the preview always shows the state being edited.
+    // Main is an online view too, so choosing Online on the left keeps it.
+    var previewMainTab = document.getElementById('previewMainTab');
     function showState(state) {
         document.querySelectorAll('[data-sync="' + state + '"]').forEach(function (tab) {
+            if (tab.dataset.previewMode === 'chat' && previewMainTab.classList.contains('active')) return;
             bootstrap.Tab.getOrCreateInstance(tab).show();
         });
     }
+    document.querySelectorAll('[data-preview-mode]').forEach(function (tab) {
+        tab.addEventListener('shown.bs.tab', function () {
+            document.getElementById('pane-preview').classList.toggle('is-main', tab.dataset.previewMode === 'main');
+            if (tab.dataset.previewMode === 'main') {
+                bootstrap.Tab.getOrCreateInstance(document.getElementById('appearanceOnlineTab')).show();
+            }
+            document.dispatchEvent(new Event('preview-mode'));
+        });
+    });
     document.querySelectorAll('[data-sync]').forEach(function (tab) {
         tab.addEventListener('shown.bs.tab', function () { showState(tab.dataset.sync); });
     });

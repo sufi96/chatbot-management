@@ -66,7 +66,7 @@
     .welcome-block-key { font-family: var(--font-mono); color: var(--text-muted); }
     .welcome-block-head .btn { padding: 0 0.375rem; line-height: 1.4; }
     .welcome-block-thumb { max-height: 48px; max-width: 120px; border-radius: var(--r-xs); }
-    #prevWelcome { position: absolute; inset: 0; overflow: auto; padding: 0.75rem; font-size: 0.75rem; color: #18181b; background: #ffffff; z-index: 2; }
+    #prevWelcome { position: absolute; left: 0; right: 0; bottom: 0; overflow: auto; padding: 0.75rem; font-size: 0.75rem; color: #18181b; background: #ffffff; z-index: 2; }
     #prevWelcome img { max-width: 100%; border-radius: 6px; }
     #prevWelcome .pw-field { margin-top: 0.5rem; }
     #prevWelcome .pw-input { border: 1px solid #d4d4d8; border-radius: 6px; padding: 0.25rem 0.5rem; color: #a1a1aa; margin-top: 0.125rem; }
@@ -243,6 +243,23 @@
     // The preview beside the settings shows the welcome screen while this
     // card is in use. A sketch of it: the widget draws the real one.
     var preview = null;
+    // Bold, italics, links and line breaks, as the widget draws them, so the
+    // preview does not show the asterisks. Escaped first: nothing typed here
+    // becomes markup of its own.
+    function inline(text) {
+        var safe = String(text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        return safe
+            .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+            .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+            .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
+            .replace(/\n/g, '<br>');
+    }
+    function rich(tag, cls, text) {
+        var node = el(tag, cls ? { class: cls } : {});
+        node.innerHTML = inline(text);
+        return node;
+    }
+
     function drawPreview() {
         var body = document.getElementById('prevBody');
         if (!body) { return; }
@@ -256,9 +273,9 @@
         var pages = document.getElementById('welcome_layout_pages').checked;
         blocks.forEach(function (b) {
             if (b.type === 'image' && b.url) { preview.appendChild(el('img', { src: b.url, alt: b.alt || '' })); }
-            if (b.type === 'text') { preview.appendChild(el('p', { class: 'mb-1', text: b.text || '' })); }
+            if (b.type === 'text') { preview.appendChild(rich('p', 'mb-1', b.text)); }
             if (b.type === 'notice') {
-                var n = el('div', { class: 'pw-notice' }, [el('div', { text: b.text || '' })]);
+                var n = el('div', { class: 'pw-notice' }, [rich('div', '', b.text)]);
                 if (b.must_agree) { n.appendChild(el('div', { class: 'mt-1', text: '☐ ' + (b.agree_label || 'I have read and agree') })); }
                 preview.appendChild(n);
             }
@@ -273,17 +290,33 @@
         start.style.background = (document.getElementById('widget_primary_color') || {}).value || '#1f2937';
         preview.appendChild(start);
     }
-    function showPreview(on) { drawPreview(); if (preview) { preview.style.display = on ? '' : 'none'; } }
-    card.addEventListener('focusin', function () { showPreview(true); });
-    card.addEventListener('mouseenter', function () { showPreview(true); });
-    card.addEventListener('mouseleave', function () { if (!card.contains(document.activeElement)) { showPreview(false); } });
-    card.addEventListener('focusout', function (e) { if (!card.contains(e.relatedTarget)) { showPreview(false); } });
+    // Shown on the preview's Main tab while the welcome screen is switched
+    // on, below the header, as the visitor meets it before the chat.
+    var enabled = document.getElementById('welcome_enabled');
+    function syncPreview() {
+        drawPreview();
+        if (!preview) { return; }
+        var pane = document.getElementById('pane-preview');
+        var header = document.getElementById('prevHeader');
+        var on = enabled.checked && pane && pane.classList.contains('is-main');
+        preview.style.top = header ? header.offsetHeight + 'px' : '0';
+        preview.style.display = on ? '' : 'none';
+    }
+    // Working on the welcome screen brings the Main tab forward to show it.
+    function showMain() {
+        var tab = document.getElementById('previewMainTab');
+        if (tab && !tab.classList.contains('active')) { bootstrap.Tab.getOrCreateInstance(tab).show(); }
+    }
+    card.addEventListener('focusin', showMain);
+    enabled.addEventListener('change', function () { if (enabled.checked) { showMain(); } syncPreview(); });
+    document.addEventListener('preview-mode', syncPreview);
+    window.addEventListener('resize', syncPreview);
     card.querySelectorAll('input[name="welcome_layout"], #welcome_start_label').forEach(function (x) {
         x.addEventListener('input', drawPreview); x.addEventListener('change', drawPreview);
     });
 
     draw();
-    drawPreview();
+    syncPreview();
 })();
 </script>
 @endpush

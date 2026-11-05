@@ -76,18 +76,20 @@ widget_path = os.path.join(widget_dir, "widget.js")
 markdown_path = os.path.join(widget_dir, "markdown.js")
 voice_path = os.path.join(widget_dir, "voice.js")
 visuals_path = os.path.join(widget_dir, "visuals.js")
+welcome_path = os.path.join(widget_dir, "welcome.js")
 
 SCRIPT_HEADERS = {"Cache-Control": "no-cache, must-revalidate"}
 
 
 @app.get("/widget.js")
 async def get_widget_script():
-    """The widget, its Markdown renderer and its voice helpers, as one script.
+    """The widget, its Markdown renderer, its voice helpers and its welcome
+    screen rules, as one script.
 
     They are separate files so the helpers can be unit tested on their own,
     and joined here so embedding stays a single tag and a single request.
     """
-    parts = [visuals_path, markdown_path, voice_path, widget_path]
+    parts = [visuals_path, markdown_path, voice_path, welcome_path, widget_path]
     if not all(os.path.exists(path) for path in parts):
         return {"error": "widget.js not found"}
 
@@ -110,6 +112,14 @@ async def get_voice_script():
     if os.path.exists(voice_path):
         return FileResponse(voice_path, media_type="application/javascript", headers=SCRIPT_HEADERS)
     return {"error": "voice.js not found"}
+
+
+@app.get("/widget-welcome.js")
+async def get_welcome_script():
+    """The welcome screen's rules alone, for a page that draws one itself."""
+    if os.path.exists(welcome_path):
+        return FileResponse(welcome_path, media_type="application/javascript", headers=SCRIPT_HEADERS)
+    return {"error": "welcome.js not found"}
 
 
 @app.get("/widget-visuals.js")

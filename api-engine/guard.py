@@ -138,7 +138,7 @@ def rules_for(bot, settings: dict) -> Rules:
                  block_borderline=settings.get("guard_borderline") == "block")
 
 
-def build_prompt(rules: Rules) -> str:
+def build_prompt(rules: Rules, visitor_note: str = "") -> str:
     lines = ["You check text sent to or from a customer service assistant for harmful content."]
 
     if rules.categories:
@@ -154,6 +154,12 @@ def build_prompt(rules: Rules) -> str:
     if rules.block_borderline:
         lines.append("")
         lines.append("When you are unsure whether it is harmful, treat it as harmful.")
+
+    if visitor_note:
+        lines.append("")
+        lines.append("The visitor gave these details about themselves. They are fine to repeat to the "
+                     "visitor and are not an exposure of personal data:")
+        lines.append(visitor_note)
 
     lines += [
         "",
@@ -234,17 +240,21 @@ def judged(verdict: Verdict, rules: Rules) -> Verdict:
 
 
 async def _ask(complete, base_url: str, api_key: str, model: str, rules: Rules, text: str,
-               merge_system: bool = False):
+               merge_system: bool = False, visitor_note: str = ""):
     # No JSON mode: a dedicated guard model answers in its own format, and
     # forcing JSON would break exactly the model this role is meant for.
     return await complete(
         base_url=base_url, api_key=api_key, model_name=model,
-        system_prompt=build_prompt(rules), user_message=text[:TEXT_CHARS], max_tokens=60,
+        system_prompt=build_prompt(rules, visitor_note), user_message=text[:TEXT_CHARS], max_tokens=60,
         merge_system=merge_system)
 
 
-async def check(bot, text: str, settings: dict, complete=None) -> Verdict:
-    """Whether text is safe to accept, or to have said. Fails open."""
+async def check(bot, text: str, settings: dict, complete=None, visitor_note: str = "") -> Verdict:
+    """Whether text is safe to accept, or to have said. Fails open.
+
+    visitor_note: the visitor's own details from the welcome screen, so
+    saying their name back to them is not judged an exposure of personal
+    data. A dedicated guard model ignores it, as it ignores every prompt."""
     if not (text or "").strip():
         return Verdict()
 
@@ -258,7 +268,7 @@ async def check(bot, text: str, settings: dict, complete=None) -> Verdict:
 
     complete = complete or LLMAdapter.complete
     raw = await _ask(complete, endpoint.base_url, endpoint.api_key, endpoint.model, rules, text,
-                     merge_system=endpoint.merge_system)
+                     merge_system=endpoint.merge_system, visitor_note=visitor_note)
 
     verdict = parse(raw)
     if verdict is None:

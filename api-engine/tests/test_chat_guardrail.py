@@ -13,7 +13,7 @@ from tests.test_chat_route import (answering, contents, factory, model_must_not_
 
 
 def admin(verdict):
-    async def check(bot, text, settings, complete=None):
+    async def check(bot, text, settings, complete=None, visitor_note=""):
         return verdict
     return check
 

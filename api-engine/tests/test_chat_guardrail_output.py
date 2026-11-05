@@ -105,7 +105,7 @@ async def test_an_admin_harm_in_a_held_answer_is_replaced_too(factory, monkeypat
     monkeypatch.setattr(guard, "check_bot_rules", by_side())
     verdicts = iter([guard.Verdict(ran=True), guard.Verdict(safe=False, category="violence", ran=True)])
 
-    async def admin_check(bot, text, settings, complete=None):
+    async def admin_check(bot, text, settings, complete=None, visitor_note=""):
         return next(verdicts)
     monkeypatch.setattr(guard, "check", admin_check)
 

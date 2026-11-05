@@ -377,7 +377,7 @@ async def chat_stream(
             when both fire."""
             exchange = guard.exchange(req.message, answer)
             admin_verdict, own = await asyncio.gather(
-                guard.check(bot, exchange, engine_settings),
+                guard.check(bot, exchange, engine_settings, visitor_note=visitor_note),
                 guard.check_bot_rules(bot, exchange, rules_out, "output", visitor_note=visitor_note))
             if not admin_verdict.safe:
                 return True, admin_verdict
@@ -630,7 +630,7 @@ async def chat_stream(
         async def files_out():
             """After a saved answer, on a bot with files out: the file make_file asked
             for, then the answer's id and formats for the Download-as button."""
-            if not file_rules.out_enabled or leaked or not transcript.answer:
+            if not file_rules.out_enabled or leaked or withheld or not transcript.answer:
                 return
             # Files the tools handed back, checked like any upload before a visitor gets them.
             from routers import files as files_router
@@ -669,10 +669,13 @@ async def chat_stream(
         # What a held answer sends: the answer itself, or the output refusal.
         held_text = None
         held_pieces = []
+        # Set when an output rule replaced the answer: nothing of it, not
+        # even as a file to download, may then reach the visitor.
+        withheld = False
 
         async def finish():
             """Check the answer if the bot asks for it, then write it down."""
-            nonlocal saved, held_text, first_token_ms
+            nonlocal saved, held_text, first_token_ms, withheld
             # Taken before the checks run: the visitor already had the whole
             # reply by then.
             response_ms = elapsed_ms()
@@ -702,7 +705,8 @@ async def chat_stream(
                 if holding:
                     replaced, verdict = await held_verdict(full_text)
                     return verdict
-                return await guard.check(bot, guard.exchange(req.message, full_text), engine_settings)
+                return await guard.check(bot, guard.exchange(req.message, full_text), engine_settings,
+                                         visitor_note=visitor_note)
 
             async def grounding_check():
                 if not (found and grounding.enabled(bot)):
@@ -725,8 +729,9 @@ async def chat_stream(
 
             if holding:
                 held_text = guard.output_refusal_for(bot) if replaced else full_text
-                # The visitor sees nothing until now.
-                first_token_ms = elapsed_ms()
+                # The visitor sees nothing until now, and then all of it.
+                first_token_ms = response_ms = elapsed_ms()
+                withheld = replaced
 
             await save_assistant_message(
                 conv_id,

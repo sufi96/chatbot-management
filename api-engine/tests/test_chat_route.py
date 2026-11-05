@@ -213,7 +213,7 @@ def verdicts(*results, calls=None):
     """A fake guard.check returning each verdict in turn, then safe."""
     queue = list(results)
 
-    async def check(bot, text, settings, complete=None):
+    async def check(bot, text, settings, complete=None, visitor_note=""):
         if calls is not None:
             calls.append(text)
         return queue.pop(0) if queue else guard.Verdict(ran=True, model="guard-m")

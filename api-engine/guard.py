@@ -126,7 +126,12 @@ def lines_of(text: str | None) -> tuple[str, ...]:
 def rules_for(bot, settings: dict) -> Rules:
     """The admin guardrail for one bot: the install's rules, minus what a super
     admin let this bot skip. The bot's own topics are not here; they are its
-    own guardrail, checked by check_bot_rules."""
+    own guardrail, checked by check_bot_rules.
+
+    The console assistant has none: it answers only people signed in to the
+    console, about the console, and a refusal there just gets in their way."""
+    if getattr(bot, "is_platform", False):
+        return Rules()
     raw = settings.get("guard_categories")
     if raw is None:
         raw = ",".join(CATEGORIES)

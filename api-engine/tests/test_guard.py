@@ -228,6 +228,19 @@ def test_an_exemption_for_an_unknown_key_changes_nothing():
     assert guard.rules_for(bot, {"guard_categories": "violence,hate"}).categories == ("violence", "hate")
 
 
+def test_the_console_assistant_is_outside_the_admin_guardrail():
+    bot = FakeBot(is_platform=True)
+    assert guard.rules_for(bot, {"guard_categories": "violence,hate", "guard_topics": "pricing"}).empty
+
+
+@pytest.mark.asyncio
+async def test_the_console_assistant_is_never_checked_by_the_admin_guardrail():
+    calls = []
+    verdict = await guard.check(FakeBot(is_platform=True), "hello", {"guard_categories": "violence"},
+                                complete=replying('{"safe": false, "category": "violence"}', calls))
+    assert verdict.safe and calls == []
+
+
 def test_a_bot_without_exemptions_gets_every_switched_on_category():
     assert guard.rules_for(None, {"guard_categories": "violence"}).categories == ("violence",)
 

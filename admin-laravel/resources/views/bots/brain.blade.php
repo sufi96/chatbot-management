@@ -907,12 +907,15 @@
                             aria-expanded="true" aria-controls="bcard-admin-guard">
                         <span class="d-flex align-items-center gap-1.5"><i class="bi bi-shield-check"></i> Admin guardrail</span>
                         <span class="d-flex align-items-center gap-2">
-                            <span class="badge rounded-pill text-bg-secondary">always on</span>
+                            <span class="badge rounded-pill text-bg-secondary">{{ $bot->is_platform ? 'not applied' : 'always on' }}</span>
                             <i class="bi bi-chevron-down card-toggle-chevron" aria-hidden="true"></i>
                         </span>
                     </button>
                     <div class="collapse show" id="bcard-admin-guard" data-card-collapse="admin-guard">
                     <div class="p-3">
+                        @if($bot->is_platform)
+                        <p class="mb-0 help-keep" style="font-size: 0.8125rem;" data-admin-guard-skipped>The console assistant skips it: only signed-in console users talk to it.</p>
+                        @else
                         <div class="d-flex align-items-center gap-2 mb-2" style="font-size: 0.8125rem;">
                             <span>Checked on every message and answer</span>
                             <x-info-tip text="Set by a super admin for the whole platform. It is checked first; if it blocks, this bot's own rules do not run. If the check cannot run, messages go through as usual." />
@@ -950,6 +953,7 @@
                                 <span class="text-muted" style="font-size: 0.8125rem;">The platform has every category switched off.</span>
                             @endforelse
                         </div>
+                        @endif
                     </div>
                     </div>
                 </div>

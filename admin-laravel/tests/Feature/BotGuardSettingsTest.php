@@ -56,7 +56,7 @@ class BotGuardSettingsTest extends TestCase
 
     public function test_the_columns_exist(): void
     {
-        $this->assertTrue(Schema::hasColumn('bot_profiles', 'guard_enabled'));
+        $this->assertFalse(Schema::hasColumn('bot_profiles', 'guard_enabled'));
         $this->assertTrue(Schema::hasColumn('bot_profiles', 'guard_refusal'));
         $this->assertTrue(Schema::hasColumn('chat_messages', 'guard_flag'));
     }
@@ -314,6 +314,18 @@ legal advice", $bot->fresh()->guard_topics);
 
         $this->assertMatchesRegularExpression('/value="violence"[^>]*checked/', $html);
         $this->assertStringContainsString('is-exempt', $html);
+    }
+
+    public function test_the_console_assistant_shows_the_admin_guardrail_as_not_applied(): void
+    {
+        $this->bot();
+        BotProfile::find('bot_1')->forceFill(['is_platform' => true])->save();
+
+        $this->safetyTab($this->superAdmin())
+            ->assertSee('not applied')
+            ->assertSee('data-admin-guard-skipped', false)
+            ->assertDontSee('name="guard_exempt[]"', false)
+            ->assertDontSee('name="guard_exempt_present"', false);
     }
 
     public function test_an_editor_sees_an_exemption_too(): void

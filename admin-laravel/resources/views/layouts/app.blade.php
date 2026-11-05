@@ -340,7 +340,7 @@
 
     <script src="{{ asset('vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
     <script>
-        // Every <x-info-tip> on the page. Text only: a tip never carries markup.
+        // Every info tip on the page. Text only: a tip never carries markup.
         document.addEventListener('DOMContentLoaded', function () {
             document.querySelectorAll('[data-bs-toggle="popover"]').forEach(function (el) {
                 bootstrap.Popover.getOrCreateInstance(el, { html: false });

@@ -2180,7 +2180,7 @@ a.pager-btn:not([rel]) { font-family: var(--font-mono); }
 .card-toggle.collapsed .card-toggle-chevron { transform: rotate(-90deg); }
 @media (prefers-reduced-motion: reduce) { .card-toggle-chevron { transition: none; } }
 
-/* <x-info-tip>: the explanation behind a setting. */
+/* Info tips: the explanation behind a setting. */
 .info-tip { color: var(--text-muted); font-size: .85em; line-height: 1; margin-left: .25rem; text-decoration: none; vertical-align: baseline; }
 .info-tip:hover, .info-tip:focus-visible { color: var(--accent); }
 .popover { max-width: 320px; font-size: .85rem; }

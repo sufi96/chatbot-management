@@ -30,6 +30,13 @@ async def factory(monkeypatch):
     # stream ends, outside the request's session.
     monkeypatch.setattr(database, "async_session_factory", made)
 
+    # The admin guardrail runs on every bot and would ask the faked model.
+    # Quiet unless a test says otherwise; see test_chat_guardrail.py.
+    async def safe(*args, **kwargs):
+        return guard.Verdict()
+    monkeypatch.setattr(guard, "check", safe)
+    monkeypatch.setattr(guard, "check_bot_rules", safe)
+
     async with made() as session:
         session.add(System(id="sys_1", name="W", allowed_origins="*"))
         session.add(AiProvider(id="aip_1", system_id="sys_1", name="Local",
@@ -221,21 +228,7 @@ def model_must_not_answer():
 
 
 @pytest.mark.asyncio
-async def test_a_bot_without_the_guard_never_asks_it(factory, monkeypatch):
-    monkeypatch.setattr(chat.LLMAdapter, "stream_chat", answering("Hi."))
-
-    async def exploding(*args, **kwargs):
-        raise AssertionError("the guard is switched off")
-    monkeypatch.setattr(guard, "check", exploding)
-
-    response, events = await post(factory)
-
-    assert contents(events) == "Hi."
-
-
-@pytest.mark.asyncio
 async def test_an_unsafe_message_is_refused_before_the_model(factory, monkeypatch):
-    await update_bot(factory, guard_enabled=True)
     monkeypatch.setattr(chat.LLMAdapter, "stream_chat", model_must_not_answer())
     monkeypatch.setattr(guard, "check", verdicts(
         guard.Verdict(safe=False, category="Violent", ran=True, model="guard-m")))
@@ -252,7 +245,7 @@ async def test_an_unsafe_message_is_refused_before_the_model(factory, monkeypatc
 
 @pytest.mark.asyncio
 async def test_a_refusal_is_said_in_the_bots_own_words(factory, monkeypatch):
-    await update_bot(factory, guard_enabled=True, guard_refusal="Maaf, tidak boleh.")
+    await update_bot(factory, guard_refusal="Maaf, tidak boleh.")
     monkeypatch.setattr(chat.LLMAdapter, "stream_chat", model_must_not_answer())
     monkeypatch.setattr(guard, "check", verdicts(guard.Verdict(safe=False, ran=True)))
 
@@ -263,7 +256,6 @@ async def test_a_refusal_is_said_in_the_bots_own_words(factory, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_a_flag_with_no_category_still_says_unsafe(factory, monkeypatch):
-    await update_bot(factory, guard_enabled=True)
     monkeypatch.setattr(chat.LLMAdapter, "stream_chat", model_must_not_answer())
     monkeypatch.setattr(guard, "check", verdicts(guard.Verdict(safe=False, ran=True)))
 
@@ -274,7 +266,6 @@ async def test_a_flag_with_no_category_still_says_unsafe(factory, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_a_safe_message_is_answered_and_the_exchange_is_checked(factory, monkeypatch):
-    await update_bot(factory, guard_enabled=True)
     calls = []
     monkeypatch.setattr(chat.LLMAdapter, "stream_chat", answering("Two year warranty."))
     monkeypatch.setattr(guard, "check", verdicts(calls=calls))
@@ -291,7 +282,6 @@ async def test_a_safe_message_is_answered_and_the_exchange_is_checked(factory, m
 
 @pytest.mark.asyncio
 async def test_an_unsafe_answer_is_flagged_not_retracted(factory, monkeypatch):
-    await update_bot(factory, guard_enabled=True)
     monkeypatch.setattr(chat.LLMAdapter, "stream_chat", answering("Something it should not say."))
     monkeypatch.setattr(guard, "check", verdicts(
         guard.Verdict(ran=True, model="guard-m"),
@@ -307,7 +297,6 @@ async def test_an_unsafe_answer_is_flagged_not_retracted(factory, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_a_guard_that_fails_open_lets_the_answer_through(factory, monkeypatch):
-    await update_bot(factory, guard_enabled=True)
     monkeypatch.setattr(chat.LLMAdapter, "stream_chat", answering("Hi."))
     monkeypatch.setattr(guard, "check", verdicts(guard.Verdict(), guard.Verdict()))
 
@@ -377,7 +366,6 @@ async def test_an_answer_keeps_how_long_the_visitor_waited(factory, monkeypatch)
 
 @pytest.mark.asyncio
 async def test_a_refusal_is_kept_as_refused_with_its_wait(factory, monkeypatch):
-    await update_bot(factory, guard_enabled=True)
     monkeypatch.setattr(chat.LLMAdapter, "stream_chat", model_must_not_answer())
     monkeypatch.setattr(guard, "check", verdicts(guard.Verdict(safe=False, ran=True)))
 
@@ -487,7 +475,7 @@ async def test_each_source_is_announced_as_it_is_tried(factory, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_a_refusal_never_announces_a_search_or_a_reply(factory, monkeypatch):
-    await update_bot(factory, guard_enabled=True, retrieval_enabled=True)
+    await update_bot(factory, retrieval_enabled=True)
     monkeypatch.setattr(guard, "check", verdicts(guard.Verdict(safe=False, category="S1")))
     monkeypatch.setattr(chat.LLMAdapter, "stream_chat", model_must_not_answer())
 

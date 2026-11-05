@@ -2,7 +2,7 @@ import asyncio
 import json
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import List, Dict, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -347,7 +347,9 @@ async def chat_stream(
         if bot.is_platform and not console.super_admin:
             enabled["database"] = False
 
-        guarding = bool(bot.guard_enabled)
+        # The bot's own input rules, beside the admin guardrail that every bot
+        # has. Empty while the bot's add-on is off. See guard.py.
+        rules_in = guard.input_rules(bot)
 
         # The turns before this one, from the engine's own records unless the
         # install chose the browser's copy. See history.py.
@@ -362,20 +364,26 @@ async def chat_stream(
         # Whether to search, and for what. A greeting is settled by word rules and
         # costs nothing. A bot told to understand follow-ups also has the intent
         # model rewrite the question, so the sources search what the visitor meant.
-        # On a guarded bot the input check runs beside it rather than before it,
-        # so the visitor waits for the slower of the two, not both in turn.
+        # The input checks run beside it rather than before it, so the visitor
+        # waits for the slowest of them, not each in turn.
         yield status("reading")
         if injected.found and shield_mode == "block":
             # Refused on wording alone: no model is asked anything about it.
             decision = intent.Decision(is_question=False, query=req.message)
             verdict = guard.Verdict(safe=False, category=shield.FLAG)
         else:
-            reading = intent.decide(bot, req.message, turns, engine_settings, enabled)
-            if guarding:
-                decision, verdict = await asyncio.gather(
-                    reading, guard.check(bot, req.message, engine_settings))
-            else:
-                decision, verdict = await reading, guard.Verdict()
+            async def bot_input():
+                if not rules_in:
+                    return guard.Verdict()
+                return await guard.check_bot_rules(bot, req.message, rules_in, "input")
+
+            decision, verdict, own = await asyncio.gather(
+                intent.decide(bot, req.message, turns, engine_settings, enabled),
+                guard.check(bot, req.message, engine_settings),
+                bot_input())
+            # The admin guardrail wins a tie, so the flag names the harm.
+            if verdict.safe and not own.safe:
+                verdict = replace(own, model=verdict.model)
 
         blocked = not verdict.safe
         # A refused message consults nothing: searching for it would only put
@@ -635,11 +643,9 @@ async def chat_stream(
                 return
 
             # After the stream, not before: holding every answer back for a
-            # check would make every guarded bot feel broken. What was sent
-            # cannot be unsent, so these flag it for the operator.
+            # check would make every bot feel broken. What was sent cannot be
+            # unsent, so these flag it for the operator.
             async def output_guard():
-                if not guarding:
-                    return guard.Verdict()
                 return await guard.check(bot, guard.exchange(req.message, full_text), engine_settings)
 
             async def grounding_check():

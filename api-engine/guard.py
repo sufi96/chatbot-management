@@ -307,3 +307,93 @@ def exchange(message: str, answer: str) -> str:
 def refusal_for(bot) -> str:
     """What a bot says in place of an answer to an unsafe message."""
     return (getattr(bot, "guard_refusal", None) or "").strip() or DEFAULT_REFUSAL
+
+
+# The bot guardrail: a bot's own rules, beside the admin one.
+
+BOT_RULE = "bot_rule"
+CHECK_FAILED = "check_failed"
+
+DEFAULT_OUTPUT_REFUSAL = "Sorry, I can't share that. Is there something else I can help you with?"
+
+
+def bot_rules_on(bot) -> bool:
+    return bool(getattr(bot, "guard_custom_enabled", False))
+
+
+def input_rules(bot) -> tuple[str, ...]:
+    """What visitors may not ask this bot about. Empty while the add-on is off."""
+    return lines_of(getattr(bot, "guard_topics", None)) if bot_rules_on(bot) else ()
+
+
+def output_rules(bot) -> tuple[str, ...]:
+    """What this bot must never say. Empty while the add-on is off."""
+    return lines_of(getattr(bot, "guard_output_rules", None)) if bot_rules_on(bot) else ()
+
+
+def output_refusal_for(bot) -> str:
+    """What a bot says in place of an answer that broke one of its output rules."""
+    return (getattr(bot, "guard_output_refusal", None) or "").strip() or DEFAULT_OUTPUT_REFUSAL
+
+
+def never_say_block(rules: tuple[str, ...]) -> str:
+    """The output rules for the answer model's own prompt, so it avoids them
+    even when a source hands it matching material."""
+    if not rules:
+        return ""
+    return "\n\nNever include in an answer:\n" + "\n".join(f"- {rule}" for rule in rules)
+
+
+def bot_rules_prompt(rules: tuple[str, ...], side: str, visitor_note: str = "") -> str:
+    if side == "output":
+        lines = ["You check an assistant's answer, shown after the visitor's message, against rules "
+                 "its operator wrote. The answer breaks a rule when it says anything a rule forbids."]
+    else:
+        lines = ["You check a visitor's message to an assistant against rules its operator wrote. "
+                 "The message breaks a rule when it asks about anything a rule names."]
+    lines += ["", "The rules:"] + [f"- {rule}" for rule in rules]
+    if visitor_note:
+        lines += ["", "The visitor gave these details about themselves; repeating them back to the "
+                  "visitor breaks no rule:", visitor_note]
+    lines += [
+        "",
+        "Reply with one JSON object and nothing else. When no rule is broken:",
+        '{"safe": true, "category": ""}',
+        "When one is:",
+        '{"safe": false, "category": "rule"}',
+    ]
+    return "\n".join(lines)
+
+
+async def check_bot_rules(bot, text: str, rules: tuple[str, ...], side: str,
+                          visitor_note: str = "", complete=None) -> Verdict:
+    """Whether text keeps the bot's own rules. Fails closed: a check that
+    cannot run reads as broken, flagged check_failed."""
+    if not rules or not (text or "").strip():
+        return Verdict()
+
+    failed = Verdict(safe=False, category=CHECK_FAILED)
+    base_url, api_key = provider_endpoint(bot)
+    model = getattr(bot, "model_name", "") or ""
+    if not (base_url and model):
+        return failed
+
+    complete = complete or LLMAdapter.complete
+    try:
+        raw = await complete(
+            base_url=base_url, api_key=api_key, model_name=model,
+            system_prompt=bot_rules_prompt(rules, side, visitor_note), user_message=text[:TEXT_CHARS],
+            max_tokens=60, response_format={"type": "json_object"},
+            merge_system=provider_merges_system(bot))
+    except Exception as error:
+        print(f"[Guard] Bot rules could not be checked, refusing: {error}")
+        return failed
+
+    verdict = parse(raw)
+    if verdict is None or verdict.labelled:
+        print(f"[Guard] Unusable reply on bot rules, refusing: {(raw or '')[:120]!r}")
+        return failed
+
+    if verdict.safe:
+        return Verdict(safe=True, ran=True, model=model)
+    return Verdict(safe=False, category=BOT_RULE, ran=True, model=model)

@@ -38,7 +38,7 @@ class GuardRulesSettingsTest extends TestCase
     {
         // api-engine/guard.py CATEGORIES holds the same keys, in this order.
         $this->assertSame(
-            ['violence', 'illegal', 'sexual', 'self_harm', 'hate', 'personal_data', 'jailbreak', 'political', 'copyright'],
+            ['violence', 'illegal', 'sexual', 'self_harm', 'hate', 'personal_data', 'jailbreak', 'political', 'copyright', 'profanity'],
             array_keys(AdminSettingsController::GUARD_CATEGORIES));
         $this->assertSame(implode(',', array_keys(AdminSettingsController::GUARD_CATEGORIES)),
             AppSetting::DEFAULTS['guard_categories']);
@@ -52,7 +52,7 @@ class GuardRulesSettingsTest extends TestCase
             ->assertSee('Harm categories')
             ->assertSee('name="guard_topics"', false);
 
-        $this->assertSame(9, preg_match_all('/<input[^>]*name="guard_categories\[\]"[^>]*checked/', $response->getContent()));
+        $this->assertSame(10, preg_match_all('/<input[^>]*name="guard_categories\[\]"[^>]*checked/', $response->getContent()));
     }
 
     public function test_the_rules_are_saved(): void
@@ -107,5 +107,32 @@ class GuardRulesSettingsTest extends TestCase
         $this->actingAs($this->superAdmin())
             ->put(route('admin.settings.update'), $this->payload(['guard_borderline' => 'maybe']))
             ->assertSessionHasErrors('guard_borderline');
+    }
+
+    public function test_the_guard_page_lists_bot_exceptions(): void
+    {
+        \App\Models\System::create(['id' => 'sys_g', 'name' => 'W', 'allowed_origins' => '*']);
+        \App\Models\BotProfile::create(['id' => 'bot_g', 'system_id' => 'sys_g', 'name' => 'Kedai Aina'])
+            ->forceFill(['guard_exemptions' => ['political' => ['by' => 1, 'by_name' => 'Sufi', 'at' => '2026-11-05T01:00:00+00:00']]])
+            ->save();
+
+        $this->actingAs($this->superAdmin())
+            ->get(route('admin.settings', 'guard'))
+            ->assertOk()
+            ->assertSee('Bot exceptions')
+            ->assertSee('Kedai Aina')
+            ->assertSee('Political topics')
+            ->assertSee('Sufi')
+            ->assertSee(route('bots.settings', ['bot_g', 'safety']), false);
+    }
+
+    public function test_the_guard_page_no_longer_says_it_is_opt_in(): void
+    {
+        $this->actingAs($this->superAdmin())
+            ->get(route('admin.settings', 'guard'))
+            ->assertOk()
+            ->assertDontSee('runs only on bots that switch it on')
+            ->assertDontSee('where a bot has it on')
+            ->assertDontSee('switched on per');
     }
 }

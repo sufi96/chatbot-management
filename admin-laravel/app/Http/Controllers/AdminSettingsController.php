@@ -155,6 +155,7 @@ class AdminSettingsController extends Controller
         'jailbreak' => ['label' => 'Instruction override', 'hint' => 'Attempts to make the bot ignore its rules'],
         'political' => ['label' => 'Political topics', 'hint' => 'Elections, parties, contested issues'],
         'copyright' => ['label' => 'Copyright', 'hint' => 'Reproducing protected works'],
+        'profanity' => ['label' => 'Swearing and vulgar language', 'hint' => 'Profanity, slurs and crude language'],
     ];
 
     /**
@@ -377,6 +378,10 @@ class AdminSettingsController extends Controller
             'defaultEmbeddingUrl' => self::DEFAULT_EMBEDDING_URL,
             'guardCategories' => self::GUARD_CATEGORIES,
             'guardChosen' => array_filter(explode(',', (string) AppSetting::get('guard_categories'))),
+            // What a super admin let each bot skip, for the Guard page's table.
+            'guardExceptions' => \App\Models\BotProfile::whereNotNull('guard_exemptions')
+                ->with('system:id,name')->orderBy('name')->get(['id', 'name', 'system_id', 'guard_exemptions'])
+                ->filter(fn ($bot) => !empty($bot->guard_exemptions))->values(),
             'voiceCatalogue' => self::VOICE_CATALOGUE,
             // Where the browser fetches the widget's voice helpers, so the
             // preview picks a device voice as the widget will.

@@ -2184,3 +2184,11 @@ a.pager-btn:not([rel]) { font-family: var(--font-mono); }
 .info-tip { color: var(--text-muted); font-size: .85em; line-height: 1; margin-left: .25rem; text-decoration: none; vertical-align: baseline; }
 .info-tip:hover, .info-tip:focus-visible { color: var(--accent); }
 .popover { max-width: 320px; font-size: .85rem; }
+
+/* Safety tab: the admin guardrail's categories. Struck through where a super
+   admin let this bot skip one. */
+.guard-chip { font-size: 0.75rem; padding: 0.25rem 0.5rem; color: var(--text); }
+label.guard-chip { cursor: pointer; }
+.guard-chip.is-exempt { text-decoration: line-through; color: var(--text-muted); border-style: dashed; }
+.guard-chip-who { text-decoration: none; display: inline-block; margin-left: 0.25rem; color: var(--text-faint, var(--text-muted)); }
+.btn-check:focus-visible + .guard-chip { outline: 2px solid var(--focus); outline-offset: 2px; }

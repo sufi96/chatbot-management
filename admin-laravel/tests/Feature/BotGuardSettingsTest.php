@@ -77,7 +77,7 @@ class BotGuardSettingsTest extends TestCase
         $this->actingAs($this->editor())
             ->get(route('bots.settings', [$bot->id, 'safety']))
             ->assertOk()
-            ->assertSee('Check messages and answers for harm')
+            ->assertSee('Bot guardrail')
             ->assertSee('name="guard_refusal"', false);
     }
 
@@ -254,5 +254,75 @@ legal advice", $bot->fresh()->guard_topics);
             ->put(route('bots.brain.update', $bot->id),
                 $this->brainPayload(['guard_topics' => str_repeat('x', 2001)]))
             ->assertSessionHasErrors('guard_topics');
+    }
+
+    private function safetyTab(User $user): \Illuminate\Testing\TestResponse
+    {
+        return $this->actingAs($user)->get(route('bots.settings', ['bot_1', 'safety']))->assertOk();
+    }
+
+    public function test_safety_shows_the_two_layers(): void
+    {
+        $this->bot();
+
+        $this->safetyTab($this->editor())
+            ->assertSeeInOrder(['Admin guardrail', 'Bot guardrail', 'Check answers against their sources'])
+            ->assertSee('name="guard_custom_enabled"', false)
+            ->assertDontSee('name="guard_enabled"', false)
+            ->assertSee('name="guard_topics"', false)
+            ->assertSee('name="guard_output_rules"', false)
+            ->assertSee('name="guard_output_refusal"', false)
+            ->assertSee('Input rules')
+            ->assertSee('Output rules')
+            ->assertSee('answers arrive all at once');
+    }
+
+    public function test_an_editor_sees_the_admin_chips_read_only(): void
+    {
+        $this->bot();
+
+        $this->safetyTab($this->editor())
+            ->assertSee('Swearing and vulgar language')
+            ->assertSee('Violence and weapons')
+            ->assertDontSee('name="guard_exempt[]"', false)
+            ->assertDontSee('name="guard_exempt_present"', false);
+    }
+
+    public function test_a_category_switched_off_for_the_platform_is_not_shown(): void
+    {
+        $this->bot();
+        \App\Models\AppSetting::put('guard_categories', 'violence');
+
+        $this->safetyTab($this->editor())
+            ->assertSee('Violence and weapons')
+            ->assertDontSee('Political topics');
+    }
+
+    public function test_a_super_admin_can_click_a_chip(): void
+    {
+        $this->bot();
+        BotProfile::find('bot_1')->forceFill(['guard_exemptions' => [
+            'violence' => ['by' => 1, 'by_name' => 'Sufi', 'at' => '2026-11-05T01:00:00+00:00'],
+        ]])->save();
+
+        $html = $this->safetyTab($this->superAdmin())
+            ->assertSee('name="guard_exempt[]"', false)
+            ->assertSee('name="guard_exempt_present"', false)
+            ->assertSee('exempt · by Sufi')
+            ->assertSee(route('admin.settings', 'guard'), false)
+            ->getContent();
+
+        $this->assertMatchesRegularExpression('/value="violence"[^>]*checked/', $html);
+        $this->assertStringContainsString('is-exempt', $html);
+    }
+
+    public function test_an_editor_sees_an_exemption_too(): void
+    {
+        $this->bot();
+        BotProfile::find('bot_1')->forceFill(['guard_exemptions' => [
+            'violence' => ['by' => 1, 'by_name' => 'Sufi', 'at' => '2026-11-05T01:00:00+00:00'],
+        ]])->save();
+
+        $this->safetyTab($this->editor())->assertSee('exempt · by Sufi');
     }
 }

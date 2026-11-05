@@ -894,80 +894,181 @@
                 </div>
             </div>
             @elseif($section === 'safety')
+            @php($isSuper = auth()->user()->isSuperAdmin())
+            @php($exempt = $bot->guard_exemptions ?? [])
+            @php($customOn = (bool) old('guard_custom_enabled', $bot->guard_custom_enabled))
             <div class="col-12 col-xl-9">
 
+                {{-- Layer one: the platform's guardrail, on every bot. Only a
+                     super admin may let this bot skip a category. --}}
                 <div class="card mb-3">
                     <button type="button" class="card-header card-toggle d-flex align-items-center justify-content-between gap-2"
-                            data-bs-toggle="collapse" data-bs-target="#bcard-safety"
-                            aria-expanded="false" aria-controls="bcard-safety">
-                        <span class="d-flex align-items-center gap-1.5"><i class="bi bi-shield-check"></i> Guardrail</span>
+                            data-bs-toggle="collapse" data-bs-target="#bcard-admin-guard"
+                            aria-expanded="true" aria-controls="bcard-admin-guard">
+                        <span class="d-flex align-items-center gap-1.5"><i class="bi bi-shield-check"></i> Admin guardrail</span>
                         <span class="d-flex align-items-center gap-2">
+                            <span class="badge rounded-pill text-bg-secondary">always on</span>
                             <i class="bi bi-chevron-down card-toggle-chevron" aria-hidden="true"></i>
                         </span>
                     </button>
-                    <div class="collapse show" id="bcard-safety" data-card-collapse="safety">
+                    <div class="collapse show" id="bcard-admin-guard" data-card-collapse="admin-guard">
                     <div class="p-3">
-                        <div class="form-check form-switch d-flex align-items-center gap-2 mb-1">
-                            <input class="form-check-input" type="checkbox" role="switch" name="guard_enabled" value="1"
-                                   id="guard_enabled" {{ old('guard_enabled', $bot->guard_enabled) ? 'checked' : '' }}>
-                            <label class="form-check-label" for="guard_enabled">Check messages and answers for harm</label>
-                            <x-info-tip text="One switch, two checks: each visitor message on the way in, and each answer on the way out. If a check cannot run, messages go through as usual. The model is set in admin settings." />
+                        <div class="d-flex align-items-center gap-2 mb-2" style="font-size: 0.8125rem;">
+                            <span>Checked on every message and answer</span>
+                            <x-info-tip text="Set by a super admin for the whole platform. It is checked first; if it blocks, this bot's own rules do not run. If the check cannot run, messages go through as usual." />
+                            @if($isSuper)
+                                <a href="{{ route('admin.settings', 'guard') }}" class="ms-auto" style="font-size: 0.75rem;">Guard in admin settings</a>
+                            @endif
                         </div>
-                        <div class="mb-3"></div>
-
-                        {{-- The two sides act differently, so each says what it does:
-                             input can still stop a message, output can only flag one. --}}
-                        <div class="row g-3">
-                            <div class="col-12 col-md-6">
-                                <div class="h-100 p-3" style="border: 1px solid var(--border); border-radius: var(--r-md);">
-                                    <div class="d-flex align-items-center gap-1.5 fw-semibold mb-1" style="font-size: 0.875rem;">
-                                        <i class="bi bi-box-arrow-in-right"></i> Input: visitor messages
-                                        <x-info-tip text="Checked before anything is searched. A harmful message gets the refusal below and is never searched or answered." />
-                                    </div>
-                                    <label for="guard_refusal" class="form-label">Refusal</label>
-                                    <x-info-tip text="Leave blank for the default. Write it in the language your visitors use." />
-                                    <textarea name="guard_refusal" id="guard_refusal" rows="2" maxlength="500" class="form-control"
-                                              placeholder="Sorry, I can't help with that. Is there something else I can help you with?">{{ old('guard_refusal', $bot->guard_refusal) }}</textarea>
-                                </div>
-                            </div>
-                            <div class="col-12 col-md-6">
-                                <div class="h-100 p-3" style="border: 1px solid var(--border); border-radius: var(--r-md);">
-                                    <div class="d-flex align-items-center gap-1.5 fw-semibold mb-1" style="font-size: 0.875rem;">
-                                        <i class="bi bi-box-arrow-right"></i> Output: bot answers
-                                        <x-info-tip text="Checked once the answer has been sent, so visitors never wait for it. What was sent cannot be unsent: a harmful answer is flagged in Conversations for you to review." />
-                                    </div>
-                                    <a href="{{ route('logs.index') }}" style="font-size: 0.8125rem;">Review in Conversations</a>
-                                </div>
-                            </div>
-                        </div>
-
-                        <label for="guard_topics" class="form-label mt-3">Also block these topics</label>
-                        <x-info-tip text="One per line, in plain words. Applies to both sides. Added to the categories and topics every guarded bot blocks, which a super admin sets under Guard in admin settings." />
-                        <textarea name="guard_topics" id="guard_topics" rows="3" maxlength="2000"
-                                  class="form-control @error('guard_topics') is-invalid @enderror"
-                                  placeholder="competitor pricing&#10;legal advice">{{ old('guard_topics', $bot->guard_topics) }}</textarea>
-                        @error('guard_topics')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                        @if(auth()->user()->isSuperAdmin())
-                            <a href="{{ route('admin.settings', 'guard') }}" style="font-size: 0.8125rem;">Guard in admin settings</a>
+                        @if($isSuper)
+                            <input type="hidden" name="guard_exempt_present" value="1">
                         @endif
-
-                        {{-- Tells the controller this form has the switches below,
-                             so an unticked one can mean off. --}}
-                        <input type="hidden" name="upgrades_present" value="1">
-
-                        <div class="mt-3 pt-3" style="border-top: 1px solid var(--border);">
-                            <div class="form-check form-switch d-flex align-items-center gap-2 mb-1">
-                                <input class="form-check-input" type="checkbox" role="switch" name="grounding_check" value="1"
-                                       id="grounding_check" {{ old('grounding_check', $bot->grounding_check) ? 'checked' : '' }}>
-                                <label class="form-check-label" for="grounding_check">Check answers against their sources</label>
-                                <x-info-tip text="After an answer drawn from the knowledge base, database or web has been sent, a model reads it beside the material it was given. A claim the material does not support, such as an invented price, is flagged in conversations, and the answer is never cached. Adds one model call per sourced answer; the model is Answer check in admin settings." />
-                            </div>
+                        <div class="d-flex flex-wrap gap-2 guard-chips">
+                            @forelse($guardActive as $key => $meta)
+                                @php($isExempt = array_key_exists($key, $exempt))
+                                @if($isSuper)
+                                    <span class="d-inline-flex align-items-center">
+                                        <input type="checkbox" class="btn-check guard-exempt-box" name="guard_exempt[]" value="{{ $key }}"
+                                               id="guard_exempt_{{ $key }}" @checked($isExempt) autocomplete="off">
+                                        <label class="chip guard-chip {{ $isExempt ? 'is-exempt' : '' }}" for="guard_exempt_{{ $key }}"
+                                               title="Click to let this bot skip it, or to check it again">
+                                            {{ $meta['label'] }}
+                                            @if($isExempt)<span class="guard-chip-who">exempt · by {{ $exempt[$key]['by_name'] ?? 'a super admin' }}</span>@endif
+                                        </label>
+                                        <x-info-tip :text="$meta['hint']" :label="'About ' . $meta['label']" />
+                                    </span>
+                                @else
+                                    <span class="d-inline-flex align-items-center">
+                                        <span class="chip guard-chip {{ $isExempt ? 'is-exempt' : '' }}">
+                                            {{ $meta['label'] }}
+                                            @if($isExempt)<span class="guard-chip-who">exempt · by {{ $exempt[$key]['by_name'] ?? 'a super admin' }}</span>@endif
+                                        </span>
+                                        <x-info-tip :text="$meta['hint']" :label="'About ' . $meta['label']" />
+                                    </span>
+                                @endif
+                            @empty
+                                <span class="text-muted" style="font-size: 0.8125rem;">The platform has every category switched off.</span>
+                            @endforelse
                         </div>
                     </div>
                     </div>
                 </div>
 
+                {{-- Layer two: the bot's own rules, its add-on. Fields stay
+                     editable while it is off, so rules can be written first. --}}
+                <div class="card mb-3 bot-power connectors-master {{ $customOn ? 'is-on' : 'is-off' }}" id="bcard-bot-guard">
+                    <div class="p-3 d-flex flex-wrap align-items-center justify-content-between gap-3">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="bot-power-icon"><i class="bi bi-shield-lock"></i></span>
+                            <div class="bot-power-title">
+                                Bot guardrail is <span data-power-label>{{ $customOn ? 'On' : 'Off' }}</span>
+                                <x-info-tip text="This bot's own rules, on top of the admin guardrail. Off: only the admin guardrail runs. If a check of these rules cannot run, the bot refuses rather than risk breaking one." />
+                            </div>
+                        </div>
+                        <div class="bot-power-toggle" role="radiogroup" aria-label="Bot guardrail">
+                            <input type="radio" class="visually-hidden" name="guard_custom_enabled" value="1" id="guard_custom_on" @checked($customOn)>
+                            <label for="guard_custom_on" class="bot-power-opt is-opt-on"><i class="bi bi-shield-fill-check"></i> On</label>
+                            <input type="radio" class="visually-hidden" name="guard_custom_enabled" value="0" id="guard_custom_off" @checked(! $customOn)>
+                            <label for="guard_custom_off" class="bot-power-opt is-opt-idle"><i class="bi bi-pause-fill"></i> Off</label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-3 bot-guard-part">
+                    <div class="col-12 col-md-6">
+                        <div class="card h-100">
+                            <div class="p-3">
+                                <div class="d-flex align-items-center gap-1.5 fw-semibold mb-2" style="font-size: 0.875rem;">
+                                    <i class="bi bi-box-arrow-in-right"></i> Input
+                                </div>
+                                <label for="guard_topics" class="form-label">Input rules</label>
+                                <x-info-tip text="What visitors can't ask about, one per line, in plain words. A message that asks about one gets the input refusal and is never searched or answered." />
+                                <textarea name="guard_topics" id="guard_topics" rows="4" maxlength="2000"
+                                          class="form-control @error('guard_topics') is-invalid @enderror"
+                                          placeholder="competitor pricing&#10;legal advice">{{ old('guard_topics', $bot->guard_topics) }}</textarea>
+                                @error('guard_topics')<div class="invalid-feedback">{{ $message }}</div>@enderror
+
+                                <label for="guard_refusal" class="form-label mt-3">Input refusal</label>
+                                <x-info-tip text="Sent in place of an answer when a message is refused, by either guardrail. Leave blank for the default. Write it in the language your visitors use." />
+                                <textarea name="guard_refusal" id="guard_refusal" rows="2" maxlength="500"
+                                          class="form-control @error('guard_refusal') is-invalid @enderror"
+                                          placeholder="Sorry, I can't help with that. Is there something else I can help you with?">{{ old('guard_refusal', $bot->guard_refusal) }}</textarea>
+                                @error('guard_refusal')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <div class="card h-100">
+                            <div class="p-3">
+                                <div class="d-flex align-items-center gap-1.5 fw-semibold mb-2" style="font-size: 0.875rem;">
+                                    <i class="bi bi-box-arrow-right"></i> Output
+                                </div>
+                                <label for="guard_output_rules" class="form-label">Output rules</label>
+                                <x-info-tip text="What the bot must never say, one per line. The bot is told to avoid them, and each answer is checked before it is sent; one that breaks a rule is replaced by the output refusal and kept for you in Conversations." />
+                                <textarea name="guard_output_rules" id="guard_output_rules" rows="4" maxlength="2000"
+                                          class="form-control @error('guard_output_rules') is-invalid @enderror"
+                                          placeholder="staff salaries&#10;expense figures from the database">{{ old('guard_output_rules', $bot->guard_output_rules) }}</textarea>
+                                @error('guard_output_rules')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                <div class="form-text help-keep">With output rules on, answers arrive all at once, a moment later.</div>
+
+                                <label for="guard_output_refusal" class="form-label mt-3">Output refusal</label>
+                                <x-info-tip text="Sent in place of an answer that broke an output rule. Leave blank for the default." />
+                                <textarea name="guard_output_refusal" id="guard_output_refusal" rows="2" maxlength="500"
+                                          class="form-control @error('guard_output_refusal') is-invalid @enderror"
+                                          placeholder="Sorry, I can't share that. Is there something else I can help you with?">{{ old('guard_output_refusal', $bot->guard_output_refusal) }}</textarea>
+                                @error('guard_output_refusal')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Tells the controller this form has the switches below,
+                     so an unticked one can mean off. --}}
+                <input type="hidden" name="upgrades_present" value="1">
+
+                <div class="card mb-3">
+                    <div class="p-3">
+                        <div class="form-check form-switch d-flex align-items-center gap-2 mb-0">
+                            <input class="form-check-input" type="checkbox" role="switch" name="grounding_check" value="1"
+                                   id="grounding_check" {{ old('grounding_check', $bot->grounding_check) ? 'checked' : '' }}>
+                            <label class="form-check-label" for="grounding_check">Check answers against their sources</label>
+                            <x-info-tip text="After an answer drawn from the knowledge base, database or web has been sent, a model reads it beside the material it was given. A claim the material does not support, such as an invented price, is flagged in conversations, and the answer is never cached. Adds one model call per sourced answer; the model is Answer check in admin settings." />
+                        </div>
+                    </div>
+                </div>
+
             </div>
+            @push('scripts')
+            <script>
+                // The bot guardrail's power card: its fields fade while it is off,
+                // still editable, as the Connectors tab does.
+                (function () {
+                    var card = document.getElementById('bcard-bot-guard');
+                    var on = document.getElementById('guard_custom_on');
+                    if (!card || !on) { return; }
+                    var label = card.querySelector('[data-power-label]');
+                    function paint() {
+                        card.classList.toggle('is-on', on.checked);
+                        card.classList.toggle('is-off', !on.checked);
+                        label.textContent = on.checked ? 'On' : 'Off';
+                        document.querySelectorAll('.bot-guard-part').forEach(function (part) {
+                            part.style.opacity = on.checked ? '' : '0.55';
+                        });
+                    }
+                    card.querySelectorAll('input[name="guard_custom_enabled"]').forEach(function (radio) {
+                        radio.addEventListener('change', paint);
+                    });
+                    // A super admin's chip shows its new state before saving.
+                    document.querySelectorAll('.guard-exempt-box').forEach(function (box) {
+                        box.addEventListener('change', function () {
+                            var chip = document.querySelector('label[for="' + box.id + '"]');
+                            if (chip) { chip.classList.toggle('is-exempt', box.checked); }
+                        });
+                    });
+                    paint();
+                })();
+            </script>
+            @endpush
             @endif
         </div>
 

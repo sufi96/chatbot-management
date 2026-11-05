@@ -209,11 +209,42 @@
             <div class="settings-note mb-3">
                 <i class="bi bi-info-circle"></i>
                 <span>
-                    The guard runs only on bots that switch it on under Behaviour, on the Guard model set in
+                    The guard runs on every bot, on the Guard model set in
                     <a href="{{ route('admin.settings', 'models') }}">Models</a> or each bot's main model. A dedicated
-                    guard model such as Qwen3Guard judges its own categories only, so topics are then checked by the
-                    bot's main model in a second call.
+                    guard model such as Qwen3Guard judges its own categories only, so topics and swearing are then
+                    checked by the bot's main model in a second call. A bot skips a category only where a super admin
+                    made an exception on its Safety tab.
                 </span>
+            </div>
+
+            <div class="card mb-3">
+                <div class="card-header d-flex align-items-center gap-1.5"><i class="bi bi-shield-slash"></i> Bot exceptions</div>
+                @if($guardExceptions->isEmpty())
+                    <div class="p-3 text-muted" style="font-size: 0.8125rem;">No bot skips any category.</div>
+                @else
+                    <div class="table-responsive">
+                        <table class="table table-sm mb-0 align-middle" style="font-size: 0.8125rem;">
+                            <thead><tr><th>Bot</th><th>Skips</th><th>By</th><th>When</th></tr></thead>
+                            <tbody>
+                            @foreach($guardExceptions as $exceptionBot)
+                                @foreach($exceptionBot->guard_exemptions as $key => $who)
+                                    <tr>
+                                        <td>
+                                            @if($loop->first)
+                                                <a href="{{ route('bots.settings', [$exceptionBot->id, 'safety']) }}">{{ $exceptionBot->name }}</a>
+                                                <span class="text-muted">· {{ $exceptionBot->system->name ?? '' }}</span>
+                                            @endif
+                                        </td>
+                                        <td>{{ $guardCategories[$key]['label'] ?? $key }}</td>
+                                        <td>{{ $who['by_name'] ?? '' }}</td>
+                                        <td class="figure-mono">{{ isset($who['at']) ? \Illuminate\Support\Carbon::parse($who['at'])->format('M j, Y') : '' }}</td>
+                                    </tr>
+                                @endforeach
+                            @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
             </div>
         </div>
 
@@ -235,7 +266,7 @@
                     'hints' => [
                         'block' => 'A message worded to override the bot ("ignore your previous instructions", a fake system tag, hidden characters) gets the refusal, and no model reads it.',
                         'flag' => 'Such a message is answered as usual and marked in conversations, to see what would be blocked before blocking it.',
-                        'off' => 'Messages are not checked by pattern. The guard model, where a bot has it on, still runs.',
+                        'off' => 'Messages are not checked by pattern. The guard model still runs on every bot.',
                     ],
                 ],
                 'injection_shield_sources' => [
@@ -284,8 +315,8 @@
                 <i class="bi bi-info-circle"></i>
                 <span>
                     These are the layers that need no model. On every bot, retrieved material is also marked as reference
-                    rather than instructions, and a message is capped at 4,000 characters. The guard model, switched on per
-                    bot under Behaviour, judges what patterns cannot; set its categories under
+                    rather than instructions, and a message is capped at 4,000 characters. The guard model, on every bot,
+                    judges what patterns cannot; set its categories under
                     <a href="{{ route('admin.settings', 'guard') }}">Guard</a>.
                 </span>
             </div>

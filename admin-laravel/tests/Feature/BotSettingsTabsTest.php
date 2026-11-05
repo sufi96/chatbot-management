@@ -142,7 +142,7 @@ class BotSettingsTabsTest extends TestCase
             'brain' => ['bcard-sources', 'bcard-web-search', 'bcard-cache', 'pane-kb'],
             'connectors' => ['bcard-agentic', 'bcard-mcp', 'bcard-api', 'bcard-builtins', 'bcard-skills'],
             'files' => ['bcard-files-in', 'bcard-files-out', 'bcard-visuals'],
-            'safety' => ['bcard-safety'],
+            'safety' => ['bcard-admin-guard', 'bcard-bot-guard'],
         ];
 
         foreach ($cards as $section => $mine) {
@@ -220,7 +220,7 @@ class BotSettingsTabsTest extends TestCase
         $this->assertTrue(strpos($files, 'id="bcard-files-out"') < strpos($files, 'name="files_out_enabled"'));
 
         $this->actingAs($this->editor)->get(route('bots.settings', ['bot_1', 'safety']))
-            ->assertSee('<i class="bi bi-shield-check"></i> Guardrail', false);
+            ->assertSee('<i class="bi bi-shield-check"></i> Admin guardrail', false);
     }
 
     public function test_the_launcher_shapes_are_compact_tiles(): void

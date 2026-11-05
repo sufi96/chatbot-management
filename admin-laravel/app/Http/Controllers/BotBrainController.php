@@ -52,6 +52,10 @@ class BotBrainController extends Controller
             // Rows the engine has kept, and how often they answered. Before
             // the migration there is no table, and the card says nothing.
             'cacheStats' => self::cacheStats($bot->id),
+            // The admin guardrail's categories as the platform has them on;
+            // the Safety tab shows each, struck through where this bot skips it.
+            'guardActive' => array_intersect_key(AdminSettingsController::GUARD_CATEGORIES,
+                array_flip(array_filter(array_map('trim', explode(',', (string) AppSetting::get('guard_categories')))))),
             // The searches this bot may use, and who may change the keys.
             'webSearchKeys' => WebSearchKey::where('system_id', $bot->system_id)->orderBy('name')->get()
                 ->map(fn (WebSearchKey $key) => $key->forPicker())->values(),

@@ -72,4 +72,10 @@ class BotSettingsTidyTest extends TestCase
             $this->assertCalmHelp($this->brainTab($tab));
         }
     }
+
+    public function test_appearance_help_is_calm(): void
+    {
+        $html = $this->actingAs($this->editor)->get(route('bots.edit', 'bot_1'))->assertOk()->getContent();
+        $this->assertCalmHelp($html);
+    }
 }

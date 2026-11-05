@@ -192,6 +192,7 @@
                     </div>
                     <div>
                         <label for="widget_primary_color" class="form-label">Widget colour</label>
+                        <x-info-tip text="Used for the launcher, the visitor's message bubbles and the send button, and for the header unless you give it a colour of its own." />
                         <div class="d-flex align-items-center gap-2 flex-wrap">
                             <input type="color" name="widget_primary_color" id="widget_primary_color" class="form-control"
                                    value="{{ old('widget_primary_color', $bot->widget_primary_color ?: '#1f2937') }}"
@@ -202,7 +203,6 @@
                                                border: 1px solid var(--border-strong); border-radius: var(--r-sm);"></button>
                             @endforeach
                         </div>
-                        <div class="form-text">Used for the launcher, the visitor's message bubbles and the send button, and for the header unless you give it a colour of its own.</div>
                     </div>
 
                     {{-- Header and conversation side by side, one row per kind of setting,
@@ -227,6 +227,7 @@
                             </div>
 
                             <label for="widget_header_text_color" class="form-label mt-3">Text and icon colour</label>
+                        <x-info-tip text="The title and the clear, expand and close icons. Pick a dark one for a light header picture." />
                             <div class="d-flex align-items-center gap-2 flex-wrap">
                                 <input type="color" name="widget_header_text_color" id="widget_header_text_color" class="form-control"
                                        value="{{ old('widget_header_text_color', $bot->widget_header_text_color ?: '#FFFFFF') }}"
@@ -237,7 +238,6 @@
                                                    border: 1px solid var(--border-strong); border-radius: var(--r-sm);"></button>
                                 @endforeach
                             </div>
-                            <div class="form-text">The title and the clear, expand and close icons. Pick a dark one for a light header picture.</div>
                         </div>
                         <div class="col-12 col-md-6">
                             <label for="widget_background_color" class="form-label">Background colour</label>
@@ -256,6 +256,7 @@
                     <div class="row g-3 appearance-mirror">
                         <div class="col-12 col-md-6">
                             <label for="header_image_input" class="form-label mb-1">Header picture <span class="text-muted fw-normal">(optional)</span></label>
+                        <x-info-tip text="Behind the title, shown as uploaded. If the text is hard to read, lower the opacity or change the text colour. PNG, JPG, GIF, SVG or WebP, up to 2 MB." />
                             <input type="file" name="header_image" id="header_image_input" accept=".png,.jpg,.jpeg,.gif,.svg,.webp"
                                    class="form-control form-control-sm"
                                    onchange="previewBackground(this, 'header')">
@@ -270,10 +271,10 @@
                                     </div>
                                 </div>
                             @endif
-                            <div class="form-text">Behind the title, shown as uploaded. If the text is hard to read, lower the opacity or change the text colour.</div>
                         </div>
                         <div class="col-12 col-md-6">
                             <label for="background_image_input" class="form-label mb-1">Background picture <span class="text-muted fw-normal">(optional)</span></label>
+                        <x-info-tip text="Behind the messages. The colour shows while the picture loads and wherever it is transparent. PNG, JPG, GIF, SVG or WebP, up to 2 MB." />
                             <input type="file" name="background_image" id="background_image_input" accept=".png,.jpg,.jpeg,.gif,.svg,.webp"
                                    class="form-control form-control-sm"
                                    onchange="previewBackground(this, 'body')">
@@ -288,7 +289,6 @@
                                     </div>
                                 </div>
                             @endif
-                            <div class="form-text">Behind the messages. The colour shows while the picture loads and wherever it is transparent.</div>
                         </div>
                     </div>
                     <div class="row g-3 appearance-mirror">
@@ -352,17 +352,13 @@
 
                             <div class="mt-3">
                                 <label for="launcher_size" class="form-label d-flex align-items-center justify-content-between mb-1">
-                                    <span>Size</span>
+                                    <span>Size <x-info-tip text="Height of the button. A cutout image is given this height and may run up to 1.4 times as wide, so a tall picture of a person stays tall instead of shrinking to fit a square." /></span>
                                     <span class="figure-mono text-muted" id="launcherSizeOut">{{ old('launcher_size', $bot->launcher_size ?? 60) }}px</span>
                                 </label>
                                 <input type="range" class="form-range" name="launcher_size" id="launcher_size"
                                        min="40" max="160" step="4"
                                        value="{{ old('launcher_size', $bot->launcher_size ?? 60) }}"
                                        oninput="updateLivePreview()">
-                                <div class="form-text">
-                                    Height of the button. A cutout image is given this height and may run up to 1.4 times as wide,
-                                    so a tall picture of a person stays tall instead of shrinking to fit a square.
-                                </div>
                             </div>
                         </div>
 
@@ -393,14 +389,13 @@
 
                             <div class="mt-3">
                                 <label for="close_size" class="form-label d-flex align-items-center justify-content-between mb-1">
-                                    <span>Size</span>
+                                    <span>Size <x-info-tip text="Usually a little smaller than the launcher, so closing feels lighter than opening." /></span>
                                     <span class="figure-mono text-muted" id="closeSizeOut">{{ old('close_size', $bot->close_size ?? 52) }}px</span>
                                 </label>
                                 <input type="range" class="form-range" name="close_size" id="close_size"
                                        min="32" max="120" step="4"
                                        value="{{ old('close_size', $bot->close_size ?? 52) }}"
                                        oninput="updateLivePreview()">
-                                <div class="form-text">Usually a little smaller than the launcher, so closing feels lighter than opening.</div>
                             </div>
                         </div>
                     </div>

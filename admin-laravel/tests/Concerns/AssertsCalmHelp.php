@@ -62,6 +62,13 @@ trait AssertsCalmHelp
             }
         }
 
+        // A tip written with an entity is escaped again and shows "&quot;" as text.
+        foreach (['&amp;quot;', '&amp;amp;', '&amp;#039;'] as $twice) {
+            if (str_contains($html, $twice)) {
+                $problems[] = "Escaped twice somewhere on the page: {$twice}";
+            }
+        }
+
         $this->assertSame([], $problems, "The help budget is broken:\n" . implode("\n", $problems));
     }
 

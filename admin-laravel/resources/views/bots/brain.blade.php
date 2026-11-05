@@ -289,7 +289,7 @@
                                        id="combine_sources_off" {{ $combine ? '' : 'checked' }}>
                                 <label for="combine_sources_off" class="segmented-opt"><i class="bi bi-sort-numeric-down"></i> Source order</label>
                             </div>
-                            <x-info-tip label="About answer sources" text="Combined: the knowledge base and database are asked together and the answer draws on both, so &quot;is my order still inside the return window?&quot; gets the policy and the order. Web search is asked only when both have nothing. Every question runs a database query, and each source gets half the context budget. Source order: each question goes to the sources in turn, and the first with something to say answers it. Cheaper and faster, but a question needing two sources gets one. A source that is switched off is passed over." />
+                            <x-info-tip label="About answer sources" text="Combined: the knowledge base and database are asked together and the answer draws on both, so “is my order still inside the return window?” gets the policy and the order. Web search is asked only when both have nothing. Every question runs a database query, and each source gets half the context budget. Source order: each question goes to the sources in turn, and the first with something to say answers it. Cheaper and faster, but a question needing two sources gets one. A source that is switched off is passed over." />
                         </div>
 
                         {{-- Shown only in Source order mode; still submitted either way, so switching back keeps it. --}}
@@ -332,7 +332,7 @@
                                 <input class="form-check-input" type="checkbox" role="switch" name="intent_enabled" value="1"
                                        id="intent_enabled" {{ old('intent_enabled', $bot->intent_enabled) ? 'checked' : '' }}>
                                 <label class="form-check-label" for="intent_enabled">Understand follow-up questions</label>
-                                <x-info-tip text="Reads each question with the conversation before it, so &quot;and the warranty?&quot; is searched as the whole question, and small talk is answered without searching. Adds one model call to every question; which model is set in admin settings." />
+                                <x-info-tip text="Reads each question with the conversation before it, so “and the warranty?” is searched as the whole question, and small talk is answered without searching. Adds one model call to every question; which model is set in admin settings." />
                             </div>
                         </div>
 
@@ -816,7 +816,7 @@
                             <input class="form-check-input" type="checkbox" role="switch" name="files_out_enabled" value="1"
                                    id="files_out_enabled" @checked(old('files_out_enabled', $fs['out_enabled']))>
                             <label class="form-check-label fw-semibold" for="files_out_enabled">The bot can hand back files</label>
-                            <x-info-tip text="Every answer gets a &quot;Download as&quot; row. With Agentic on, the bot can also make a file itself." />
+                            <x-info-tip text="Every answer gets a “Download as” row. With Agentic on, the bot can also make a file itself." />
                         </div>
                         <div class="mb-2"></div>
                         @php($outFormats = old('files_out_formats', $fs['out_formats']))

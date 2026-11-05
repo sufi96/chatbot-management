@@ -51,9 +51,9 @@
         <div class="row g-3 mb-3">
             <div class="col-12 col-sm-6">
                 <label for="offline_title" class="form-label">Header title</label>
+                <x-info-tip text="Empty uses the online title." />
                 <input type="text" name="offline_style[title]" id="offline_title" class="form-control" maxlength="100"
                        value="{{ $offOld('title') }}" placeholder="{{ $bot->widget_title ?: 'Same as online' }}" oninput="updateLivePreview()">
-                <div class="form-text">Empty uses the online title.</div>
             </div>
             <div class="col-12 col-sm-6">
                 <label for="offline_position" class="form-label">Screen position</label>
@@ -75,9 +75,9 @@
             </div>
             <div class="col-12">
                 <label for="input_offline_hours" class="form-label">Footer note</label>
+                <x-info-tip text="Leave the line under the title or the footer note empty to hide it." />
                 <input type="text" name="offline_hours" id="input_offline_hours" class="form-control" maxlength="160" oninput="updateLivePreview()"
                        placeholder="🕒 Business hours: Mon–Fri, 9am–6pm" value="{{ old('offline_hours', $isEdit ? $bot->offline_hours : '') }}">
-                <div class="form-text">Leave the line under the title or the footer note empty to hide it.</div>
             </div>
         </div>
     </div>

@@ -48,4 +48,4 @@
         </label>
     @endforeach
 </div>
-<div class="form-text" id="{{ $field }}_hint">{{ $shapeOptions[$chosenShape][1] ?? '' }}</div>
+<div class="form-text help-keep" id="{{ $field }}_hint">{{ $shapeOptions[$chosenShape][1] ?? '' }}</div>

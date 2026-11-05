@@ -233,3 +233,36 @@ async def test_a_visitor_who_leaves_mid_hold_still_has_the_answer_saved(factory,
     assert saved["assistant"].withheld_content == "Secret"
     assert saved["assistant"].content == guard.DEFAULT_OUTPUT_REFUSAL
     assert saved["assistant"].guard_flag == "bot_rule"
+
+
+def sources_events(events):
+    return [json.loads(e) for e in events if e != "[DONE]" and '"sources"' in e
+            and json.loads(e).get("type") == "sources"]
+
+
+@pytest.mark.asyncio
+async def test_a_replaced_held_answer_names_no_sources(factory, monkeypatch):
+    await holding_bot(factory, retrieval_enabled=True, intent_enabled=False)
+    monkeypatch.setattr(chat, "embedding_client_for", lambda settings: Embedder())
+    documents_found(monkeypatch)
+    monkeypatch.setattr(chat.LLMAdapter, "stream_chat", answering("Two years."))
+    monkeypatch.setattr(guard, "check_bot_rules", by_side(output_verdict=BROKEN))
+
+    _, events = await post(factory, message="what is the warranty")
+
+    assert content_events(events) == [guard.DEFAULT_OUTPUT_REFUSAL]
+    assert sources_events(events) == []
+
+
+@pytest.mark.asyncio
+async def test_a_kept_held_answer_still_names_its_sources(factory, monkeypatch):
+    await holding_bot(factory, retrieval_enabled=True, intent_enabled=False)
+    monkeypatch.setattr(chat, "embedding_client_for", lambda settings: Embedder())
+    documents_found(monkeypatch)
+    monkeypatch.setattr(chat.LLMAdapter, "stream_chat", answering("Two years."))
+    monkeypatch.setattr(guard, "check_bot_rules", by_side())
+
+    _, events = await post(factory, message="what is the warranty")
+
+    assert content_events(events) == ["Two years."]
+    assert len(sources_events(events)) == 1

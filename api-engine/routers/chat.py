@@ -778,10 +778,15 @@ async def chat_stream(
         # answer do not, and the widget draws those as plain text already.
         # The kind travels with them so the widget can mark which of the three
         # answered, which the titles alone do not say.
+        # A held answer names its sources only once it is known to go out: a
+        # replaced one names none, since even the titles say what it was about.
+        sources_event = None
         if found and found.citations:
             payload = {"type": "sources", "kind": found.kind,
                        "sources": found.citations}
-            yield f"data: {json.dumps(payload)}\n\n"
+            sources_event = f"data: {json.dumps(payload)}\n\n"
+            if not holding:
+                yield sources_event
         if tool_log and trace_token.valid(req.trace_token, bot.id, app_settings.ADMIN_API_TOKEN,
                                           int(time.time())):
             for record in tool_log:
@@ -891,6 +896,8 @@ async def chat_stream(
                 # whatever else the model sent, such as its meta. Thinking is
                 # never sent for a held answer: it may say what the answer
                 # must not.
+                if sources_event and not withheld:
+                    yield sources_event
                 if held_text:
                     yield f"data: {json.dumps({'content': held_text})}\n\n"
                 for piece in held_pieces:

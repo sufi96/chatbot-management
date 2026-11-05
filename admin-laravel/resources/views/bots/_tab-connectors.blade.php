@@ -84,7 +84,7 @@
             <div class="collapse show" id="bcard-{{ $card['id'] }}" data-card-collapse="{{ $card['id'] }}">
             <div class="p-3">
                 <div class="d-flex align-items-baseline justify-content-between gap-2 mb-2">
-                    <div class="form-text text-faint m-0">{{ $card['hint'] }}</div>
+                    <span class="text-faint" style="font-size: 0.75rem;">What these are <x-info-tip :text="$card['hint']" /></span>
                     <a href="{{ route('connectors.index') }}" class="card-manage-link">
                         Manage {{ $card['id'] === 'mcp' ? 'servers' : 'APIs' }} <i class="bi bi-arrow-right"></i>
                     </a>
@@ -107,7 +107,7 @@
                         </div>
                     @endforeach
                 @empty
-                    <p class="text-muted small mb-0">
+                    <p class="text-muted small help-keep mb-0">
                         None with switched-on tools in this workspace yet.
                         <a href="{{ route('connectors.index') }}">Open Connectors</a>.
                     </p>
@@ -159,7 +159,7 @@
         <div class="collapse show" id="bcard-skills" data-card-collapse="skills">
         <div class="p-3">
             <div class="d-flex align-items-baseline justify-content-between gap-2 mb-2">
-                <div class="form-text text-faint m-0">Step-by-step instructions the bot follows when a request matches one.</div>
+                <span class="text-faint" style="font-size: 0.75rem;">What these are <x-info-tip text="Step-by-step instructions the bot follows when a request matches one." /></span>
                 <a href="{{ route('skills.index') }}" class="card-manage-link">
                     Manage skills <i class="bi bi-arrow-right"></i>
                 </a>
@@ -182,7 +182,7 @@
                     </label>
                 </div>
             @empty
-                <p class="text-muted small mb-0">
+                <p class="text-muted small help-keep mb-0">
                     No skills in this workspace yet. <a href="{{ route('skills.index') }}">Add or copy one</a>.
                 </p>
             @endforelse

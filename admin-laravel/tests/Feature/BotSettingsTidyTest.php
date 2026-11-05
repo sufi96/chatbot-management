@@ -64,4 +64,12 @@ class BotSettingsTidyTest extends TestCase
         BotProfile::whereKey('bot_1')->update(['combine_sources' => false]);
         $this->assertDoesNotMatchRegularExpression('/id="sourceOrderList"[^>]*class="[^"]*d-none/', $this->brainTab('brain'));
     }
+
+    public function test_connectors_files_and_safety_help_is_calm(): void
+    {
+        BotProfile::whereKey('bot_1')->update(['agentic_enabled' => true]);
+        foreach (['connectors', 'files', 'safety'] as $tab) {
+            $this->assertCalmHelp($this->brainTab($tab));
+        }
+    }
 }

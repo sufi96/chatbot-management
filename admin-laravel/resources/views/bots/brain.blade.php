@@ -763,11 +763,9 @@
                             <input class="form-check-input" type="checkbox" role="switch" name="files_in_enabled" value="1"
                                    id="files_in_enabled" @checked(old('files_in_enabled', $fs['in_enabled']))>
                             <label class="form-check-label fw-semibold" for="files_in_enabled">People can attach files</label>
+                            <x-info-tip text="Documents are read as text; pictures are read by the Vision model in admin settings. Every file's real type is checked, and it is virus-scanned when ClamAV is set up." />
                         </div>
-                        <div class="form-text text-faint mb-2">
-                            Documents are read as text; pictures are read by the Vision model in admin settings.
-                            Every file's real type is checked, and it is virus-scanned when ClamAV is set up.
-                        </div>
+                        <div class="mb-2"></div>
                         @php($inTypes = old('files_in_types', $fs['in_types']))
                         <div class="d-flex flex-wrap gap-3 mb-2">
                             @foreach(\App\Models\BotProfile::FILE_IN_TYPES as $type)
@@ -818,10 +816,9 @@
                             <input class="form-check-input" type="checkbox" role="switch" name="files_out_enabled" value="1"
                                    id="files_out_enabled" @checked(old('files_out_enabled', $fs['out_enabled']))>
                             <label class="form-check-label fw-semibold" for="files_out_enabled">The bot can hand back files</label>
+                            <x-info-tip text="Every answer gets a &quot;Download as&quot; row. With Agentic on, the bot can also make a file itself." />
                         </div>
-                        <div class="form-text text-faint mb-2">
-                            Every answer gets a "Download as" row. With Agentic on, the bot can also make a file itself.
-                        </div>
+                        <div class="mb-2"></div>
                         @php($outFormats = old('files_out_formats', $fs['out_formats']))
                         <div class="d-flex flex-wrap gap-3 mb-2">
                             @foreach(\App\Models\BotProfile::FILE_OUT_FORMATS as $format)
@@ -832,12 +829,19 @@
                                 </div>
                             @endforeach
                         </div>
-                        <div class="mb-3" style="max-width: 360px;">
-                            <label class="form-label small" for="files_out_mode">The bot makes a file</label>
-                            <select class="form-select form-select-sm" name="files_out_mode" id="files_out_mode">
-                                <option value="on_request" @selected(old('files_out_mode', $fs['out_mode']) === 'on_request')>Only when asked</option>
-                                <option value="own_initiative" @selected(old('files_out_mode', $fs['out_mode']) === 'own_initiative')>When asked, or when a file would help</option>
-                            </select>
+                        @php($outMode = old('files_out_mode', $fs['out_mode']))
+                        <div class="mb-3">
+                            <div class="form-label small" id="filesOutModeLabel">The bot makes a file
+                                <x-info-tip text="When asked: only when the visitor asks for a file. When it helps: also when the bot judges a file would help." />
+                            </div>
+                            <div class="segmented" role="radiogroup" aria-label="Make files">
+                                <input type="radio" class="visually-hidden" name="files_out_mode" value="on_request"
+                                       id="files_out_mode_on_request" @checked($outMode !== 'own_initiative')>
+                                <label for="files_out_mode_on_request" class="segmented-opt">When asked</label>
+                                <input type="radio" class="visually-hidden" name="files_out_mode" value="own_initiative"
+                                       id="files_out_mode_own_initiative" @checked($outMode === 'own_initiative')>
+                                <label for="files_out_mode_own_initiative" class="segmented-opt">When it helps</label>
+                            </div>
                         </div>
                         @error('files_out_formats.*')<div class="text-danger small mb-2">{{ $message }}</div>@enderror
                     </div>
@@ -860,9 +864,7 @@
                             <input class="form-check-input" type="checkbox" role="switch" name="visuals_enabled" value="1"
                                    id="visuals_enabled" @checked(old('visuals_enabled', $fs['visuals']))>
                             <label class="form-check-label fw-semibold" for="visuals_enabled">Draw visuals</label>
-                        </div>
-                        <div class="form-text text-faint mb-0">
-                            Charts, flowcharts, timelines and simple drawings, drawn in the chat. No image model needed.
+                            <x-info-tip text="Charts, flowcharts, timelines and simple drawings, drawn in the chat. No image model needed." />
                         </div>
                     </div>
                     </div>
@@ -886,7 +888,7 @@
                                    min="1" max="365" value="{{ old('files_retention_days', $fs['retention_days']) }}">
                             @error('files_retention_days')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
                         </div>
-                        <div class="form-text text-faint">Files in and out are deleted after this many days.</div>
+                        <div class="form-text help-keep">Files in and out are deleted after this many days.</div>
                     </div>
                     </div>
                 </div>
@@ -909,11 +911,9 @@
                             <input class="form-check-input" type="checkbox" role="switch" name="guard_enabled" value="1"
                                    id="guard_enabled" {{ old('guard_enabled', $bot->guard_enabled) ? 'checked' : '' }}>
                             <label class="form-check-label" for="guard_enabled">Check messages and answers for harm</label>
+                            <x-info-tip text="One switch, two checks: each visitor message on the way in, and each answer on the way out. If a check cannot run, messages go through as usual. The model is set in admin settings." />
                         </div>
-                        <div class="form-text mb-3">
-                            One switch, two checks: each visitor message on the way in, and each answer on the way out.
-                            If a check cannot run, messages go through as usual. The model is set in admin settings.
-                        </div>
+                        <div class="mb-3"></div>
 
                         {{-- The two sides act differently, so each says what it does:
                              input can still stop a message, output can only flag one. --}}
@@ -922,45 +922,34 @@
                                 <div class="h-100 p-3" style="border: 1px solid var(--border); border-radius: var(--r-md);">
                                     <div class="d-flex align-items-center gap-1.5 fw-semibold mb-1" style="font-size: 0.875rem;">
                                         <i class="bi bi-box-arrow-in-right"></i> Input: visitor messages
-                                    </div>
-                                    <div class="form-text mt-0 mb-2">
-                                        Checked before anything is searched. A harmful message gets the refusal below
-                                        and is never searched or answered.
+                                        <x-info-tip text="Checked before anything is searched. A harmful message gets the refusal below and is never searched or answered." />
                                     </div>
                                     <label for="guard_refusal" class="form-label">Refusal</label>
+                                    <x-info-tip text="Leave blank for the default. Write it in the language your visitors use." />
                                     <textarea name="guard_refusal" id="guard_refusal" rows="2" maxlength="500" class="form-control"
                                               placeholder="Sorry, I can't help with that. Is there something else I can help you with?">{{ old('guard_refusal', $bot->guard_refusal) }}</textarea>
-                                    <div class="form-text">Leave blank for the default. Write it in the language your visitors use.</div>
                                 </div>
                             </div>
                             <div class="col-12 col-md-6">
                                 <div class="h-100 p-3" style="border: 1px solid var(--border); border-radius: var(--r-md);">
                                     <div class="d-flex align-items-center gap-1.5 fw-semibold mb-1" style="font-size: 0.875rem;">
                                         <i class="bi bi-box-arrow-right"></i> Output: bot answers
+                                        <x-info-tip text="Checked once the answer has been sent, so visitors never wait for it. What was sent cannot be unsent: a harmful answer is flagged in Conversations for you to review." />
                                     </div>
-                                    <div class="form-text mt-0 mb-2">
-                                        Checked once the answer has been sent, so visitors never wait for it. What was
-                                        sent cannot be unsent: a harmful answer is flagged in
-                                        <a href="{{ route('logs.index') }}">Conversations</a> for you to review.
-                                    </div>
+                                    <a href="{{ route('logs.index') }}" style="font-size: 0.8125rem;">Review in Conversations</a>
                                 </div>
                             </div>
                         </div>
 
                         <label for="guard_topics" class="form-label mt-3">Also block these topics</label>
+                        <x-info-tip text="One per line, in plain words. Applies to both sides. Added to the categories and topics every guarded bot blocks, which a super admin sets under Guard in admin settings." />
                         <textarea name="guard_topics" id="guard_topics" rows="3" maxlength="2000"
                                   class="form-control @error('guard_topics') is-invalid @enderror"
                                   placeholder="competitor pricing&#10;legal advice">{{ old('guard_topics', $bot->guard_topics) }}</textarea>
                         @error('guard_topics')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                        <div class="form-text">
-                            One per line, in plain words. Applies to both sides. Added to the categories and topics every guarded bot blocks,
-                            which are set
-                            @if(auth()->user()->isSuperAdmin())
-                                under <a href="{{ route('admin.settings', 'guard') }}">Guard in admin settings</a>.
-                            @else
-                                by a super admin in admin settings.
-                            @endif
-                        </div>
+                        @if(auth()->user()->isSuperAdmin())
+                            <a href="{{ route('admin.settings', 'guard') }}" style="font-size: 0.8125rem;">Guard in admin settings</a>
+                        @endif
 
                         {{-- Tells the controller this form has the switches below,
                              so an unticked one can mean off. --}}
@@ -971,12 +960,7 @@
                                 <input class="form-check-input" type="checkbox" role="switch" name="grounding_check" value="1"
                                        id="grounding_check" {{ old('grounding_check', $bot->grounding_check) ? 'checked' : '' }}>
                                 <label class="form-check-label" for="grounding_check">Check answers against their sources</label>
-                            </div>
-                            <div class="form-text">
-                                After an answer drawn from the knowledge base, database or web has been sent, a model
-                                reads it beside the material it was given. A claim the material does not support, such
-                                as an invented price, is flagged in conversations, and the answer is never cached.
-                                Adds one model call per sourced answer; the model is Answer check in admin settings.
+                                <x-info-tip text="After an answer drawn from the knowledge base, database or web has been sent, a model reads it beside the material it was given. A claim the material does not support, such as an invented price, is flagged in conversations, and the answer is never cached. Adds one model call per sourced answer; the model is Answer check in admin settings." />
                             </div>
                         </div>
                     </div>

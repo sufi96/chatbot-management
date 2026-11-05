@@ -77,7 +77,11 @@
     $days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
     $toLocal = fn ($moment) => $moment === null ? null : \Illuminate\Support\Carbon::parse($moment, 'UTC')->setTimezone($zone);
-    $guarded = $bots->contains(fn ($bot) => (bool) $bot->guard_enabled);
+    // The admin guardrail runs on every bot, so something is guarded while
+    // the platform has a category or topic on, or a bot has rules of its own.
+    $guarded = trim((string) \App\Models\AppSetting::get('guard_categories')) !== ''
+        || trim((string) \App\Models\AppSetting::get('guard_topics')) !== ''
+        || $bots->contains(fn ($bot) => (bool) $bot->guard_custom_enabled);
 @endphp
 @endif
 
@@ -508,7 +512,7 @@
             <div class="p-3" style="border-bottom: 1px solid var(--border);">
                 @if(empty($report['flag_categories']))
                     <div class="an-none">
-                        {{ $guarded ? 'Nothing was refused or flagged in this window.' : 'The guard is switched off for every bot here.' }}
+                        {{ $guarded ? 'Nothing was refused or flagged in this window.' : 'The guardrail checks nothing for the bots here.' }}
                     </div>
                 @else
                     @include('analytics._bars', [

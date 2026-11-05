@@ -58,7 +58,6 @@ final class ConsoleDatabase
             'retrieval_enabled' => 'True when it answers from its knowledge base.',
             'db_query_enabled' => 'True when it answers from a connected database.',
             'web_search_enabled' => 'True when it searches the web.',
-            'guard_enabled' => 'No longer used: the admin guardrail checks every bot.',
             'guard_custom_enabled' => 'True when the bot has its own guardrail (input and output rules) switched on.',
             'guard_exemptions' => 'JSON: admin guardrail categories a super admin let this bot skip, with who and when.',
             'deleted_at' => 'Set when the bot was deleted from its workspace; null otherwise. Leave deleted bots out unless asked.',

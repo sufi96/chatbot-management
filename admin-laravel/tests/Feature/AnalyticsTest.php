@@ -74,6 +74,29 @@ class AnalyticsTest extends TestCase
             ->viewData('report');
     }
 
+    private function quietPage(): \Illuminate\Testing\TestResponse
+    {
+        $this->conversation('c_quiet', 'bot_mine', '2026-09-17 09:00:00');
+        $this->message('m_quiet', 'c_quiet', 'user', '2026-09-17 09:00:00');
+
+        return $this->actingAs($this->viewer)->get(route('analytics.index', ['tz' => 'UTC']))->assertOk();
+    }
+
+    public function test_the_admin_guardrail_counts_as_guarding_every_bot(): void
+    {
+        \App\Models\AppSetting::put('guard_categories', 'violence');
+
+        $this->quietPage()->assertSee('Nothing was refused or flagged in this window.');
+    }
+
+    public function test_with_no_rules_anywhere_the_page_says_nothing_is_checked(): void
+    {
+        \App\Models\AppSetting::put('guard_categories', '');
+        \App\Models\AppSetting::put('guard_topics', '');
+
+        $this->quietPage()->assertSee('The guardrail checks nothing for the bots here.');
+    }
+
     public function test_the_sidebar_links_to_the_page(): void
     {
         $this->actingAs($this->viewer)->get(route('dashboard'))

@@ -28,7 +28,6 @@ def bot_rules(verdict, calls=None):
 
 @pytest.mark.asyncio
 async def test_the_admin_guardrail_runs_on_a_bot_that_never_switched_it_on(factory, monkeypatch):
-    await update_bot(factory, guard_enabled=False)
     monkeypatch.setattr(chat.LLMAdapter, "stream_chat", model_must_not_answer())
     monkeypatch.setattr(guard, "check", admin(guard.Verdict(safe=False, category="violence", ran=True)))
 

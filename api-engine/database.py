@@ -151,9 +151,7 @@ class BotProfile(Base):
     file_settings = Column(JSON, nullable=True)
     # Whether each question is read with the conversation before it. See intent.py.
     intent_enabled = Column(Boolean, default=True)
-    # No longer read: the admin guardrail runs on every bot. Kept until a
-    # later clean-up drops the column. See guard.py.
-    guard_enabled = Column(Boolean, default=False)
+    # What a refused message gets back. See guard.refusal_for.
     guard_refusal = Column(Text, nullable=True)
     # The bot's own guardrail, the add-on beside the admin one. guard_topics
     # are its input rules, guard_output_rules what it must never say, one per

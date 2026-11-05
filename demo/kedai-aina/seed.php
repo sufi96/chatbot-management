@@ -60,7 +60,6 @@ $bot = BotProfile::updateOrCreate(['id' => 'bot_kedai_demo'], [
     'source_order' => 'documents,database,web',
     'retrieval_fallback' => 'say_unknown',
     'intent_enabled' => false,
-    'guard_enabled' => false,
     'widget_title' => 'Kedai Aina',
 ]);
 

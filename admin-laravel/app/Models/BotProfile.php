@@ -121,7 +121,6 @@ class BotProfile extends Model
         'source_order',
         'combine_sources',
         'intent_enabled',
-        'guard_enabled',
         'guard_refusal',
         'guard_topics',
         // A bot's own guardrail. guard_exemptions is set only by a super
@@ -169,7 +168,6 @@ class BotProfile extends Model
             'db_query_enabled' => 'boolean',
             'intent_enabled' => 'boolean',
             'combine_sources' => 'boolean',
-            'guard_enabled' => 'boolean',
             'guard_custom_enabled' => 'boolean',
             'welcome_enabled' => 'boolean',
             'welcome_blocks' => 'array',

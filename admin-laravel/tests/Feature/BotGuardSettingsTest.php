@@ -61,12 +61,13 @@ class BotGuardSettingsTest extends TestCase
         $this->assertTrue(Schema::hasColumn('chat_messages', 'guard_flag'));
     }
 
-    public function test_the_guard_is_off_by_default(): void
+    public function test_the_bot_guardrail_is_off_by_default(): void
     {
         $bot = $this->bot()->fresh();
 
-        $this->assertFalse($bot->guard_enabled);
+        $this->assertFalse($bot->guard_custom_enabled);
         $this->assertNull($bot->guard_refusal);
+        $this->assertNull($bot->guard_exemptions);
     }
 
     public function test_the_brain_page_offers_it(): void
@@ -80,32 +81,122 @@ class BotGuardSettingsTest extends TestCase
             ->assertSee('name="guard_refusal"', false);
     }
 
-    public function test_an_editor_switches_it_on_with_a_refusal(): void
+    private function superAdmin(): User
     {
-        $bot = $this->bot();
-
-        $this->actingAs($this->editor())
-            ->put(route('bots.brain.update', $bot->id), $this->brainPayload([
-                'guard_enabled' => '1',
-                'guard_refusal' => 'Maaf, saya tidak dapat membantu dengan itu.',
-            ]))
-            ->assertRedirect()
-            ->assertSessionHasNoErrors();
-
-        $fresh = $bot->fresh();
-        $this->assertTrue($fresh->guard_enabled);
-        $this->assertSame('Maaf, saya tidak dapat membantu dengan itu.', $fresh->guard_refusal);
+        return User::create([
+            'name' => 'Sufi', 'email' => 'super@example.test',
+            'password' => 'password', 'global_role' => 'super_admin',
+        ]);
     }
 
-    public function test_an_unticked_box_switches_it_off(): void
+    private function saveSafety(User $user, array $fields)
     {
-        $bot = $this->bot(['guard_enabled' => true]);
+        return $this->actingAs($user)->put(route('bots.brain.update', 'bot_1'), ['section' => 'safety'] + $fields);
+    }
 
-        $this->actingAs($this->editor())
-            ->put(route('bots.brain.update', $bot->id), $this->brainPayload())
+    public function test_an_editor_saves_the_bot_guardrail(): void
+    {
+        $this->bot();
+
+        $this->saveSafety($this->editor(), [
+            'guard_custom_enabled' => '1', 'guard_topics' => 'expenses',
+            'guard_refusal' => 'Maaf, saya tidak dapat membantu dengan itu.',
+            'guard_output_rules' => 'salaries', 'guard_output_refusal' => 'Tak boleh kongsi.',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $bot = BotProfile::find('bot_1');
+        $this->assertTrue($bot->guard_custom_enabled);
+        $this->assertSame('expenses', $bot->guard_topics);
+        $this->assertSame('Maaf, saya tidak dapat membantu dengan itu.', $bot->guard_refusal);
+        $this->assertSame('salaries', $bot->guard_output_rules);
+        $this->assertSame('Tak boleh kongsi.', $bot->guard_output_refusal);
+    }
+
+    public function test_an_unticked_power_switch_turns_the_bot_guardrail_off(): void
+    {
+        $this->bot(['guard_custom_enabled' => true]);
+
+        $this->saveSafety($this->editor(), [])->assertRedirect();
+
+        $this->assertFalse(BotProfile::find('bot_1')->guard_custom_enabled);
+    }
+
+    public function test_another_tab_leaves_the_bot_guardrail_alone(): void
+    {
+        $this->bot(['guard_custom_enabled' => true]);
+
+        $this->actingAs($this->editor())->put(route('bots.brain.update', 'bot_1'),
+            ['section' => 'brain'] + $this->brainPayload())->assertRedirect();
+
+        $this->assertTrue(BotProfile::find('bot_1')->guard_custom_enabled);
+    }
+
+    public function test_overlong_output_rules_and_refusal_are_refused(): void
+    {
+        $this->bot();
+
+        $this->saveSafety($this->editor(), [
+            'guard_output_rules' => str_repeat('x', 2001), 'guard_output_refusal' => str_repeat('x', 501),
+        ])->assertSessionHasErrors(['guard_output_rules', 'guard_output_refusal']);
+    }
+
+    public function test_a_super_admin_grants_and_revokes_an_exemption(): void
+    {
+        $this->bot();
+        $admin = $this->superAdmin();
+
+        $this->saveSafety($admin, ['guard_exempt_present' => '1', 'guard_exempt' => ['violence']])
+            ->assertSessionHasNoErrors();
+        $exempt = BotProfile::find('bot_1')->guard_exemptions;
+        $this->assertSame(['violence'], array_keys($exempt));
+        $this->assertSame('Sufi', $exempt['violence']['by_name']);
+        $this->assertSame($admin->id, $exempt['violence']['by']);
+        $this->assertNotEmpty($exempt['violence']['at']);
+
+        $this->saveSafety($admin, ['guard_exempt_present' => '1'])->assertSessionHasNoErrors();
+        $this->assertNull(BotProfile::find('bot_1')->guard_exemptions);
+    }
+
+    public function test_a_kept_exemption_keeps_who_granted_it(): void
+    {
+        $this->bot();
+        BotProfile::find('bot_1')->forceFill(['guard_exemptions' => [
+            'violence' => ['by' => 99, 'by_name' => 'Old', 'at' => '2026-11-01T00:00:00+00:00'],
+        ]])->save();
+
+        $this->saveSafety($this->superAdmin(), ['guard_exempt_present' => '1', 'guard_exempt' => ['violence', 'hate']]);
+
+        $exempt = BotProfile::find('bot_1')->guard_exemptions;
+        $this->assertSame('Old', $exempt['violence']['by_name']);
+        $this->assertSame('Sufi', $exempt['hate']['by_name']);
+    }
+
+    public function test_an_editor_cannot_change_exemptions(): void
+    {
+        $this->bot();
+
+        $this->saveSafety($this->editor(), ['guard_exempt_present' => '1', 'guard_exempt' => ['violence']])
             ->assertRedirect();
 
-        $this->assertFalse($bot->fresh()->guard_enabled);
+        $this->assertNull(BotProfile::find('bot_1')->guard_exemptions);
+    }
+
+    public function test_an_editor_cannot_clear_exemptions_either(): void
+    {
+        $this->bot();
+        BotProfile::find('bot_1')->forceFill(['guard_exemptions' => ['violence' => ['by' => 1, 'by_name' => 'S', 'at' => 'x']]])->save();
+
+        $this->saveSafety($this->editor(), ['guard_exempt_present' => '1'])->assertRedirect();
+
+        $this->assertSame(['violence'], array_keys(BotProfile::find('bot_1')->guard_exemptions));
+    }
+
+    public function test_an_unknown_category_cannot_be_exempted(): void
+    {
+        $this->bot();
+
+        $this->saveSafety($this->superAdmin(), ['guard_exempt_present' => '1', 'guard_exempt' => ['nope']])
+            ->assertSessionHasErrors('guard_exempt.0');
     }
 
     public function test_an_overlong_refusal_is_refused(): void
@@ -145,7 +236,7 @@ class BotGuardSettingsTest extends TestCase
 
         $this->actingAs($editor)
             ->put(route('bots.brain.update', $bot->id), $this->brainPayload([
-                'guard_enabled' => '1',
+                'guard_custom_enabled' => '1',
                 'guard_topics' => "competitor pricing
 legal advice",
             ]))

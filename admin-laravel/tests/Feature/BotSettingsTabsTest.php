@@ -28,7 +28,7 @@ class BotSettingsTabsTest extends TestCase
         BotProfile::create(['id' => 'bot_1', 'system_id' => 'sys_test', 'name' => 'Helper', 'model_name' => 'qwen3:8b']);
         BotProfile::find('bot_1')->forceFill([
             'system_prompt' => 'Be kind.', 'retrieval_enabled' => true, 'web_search_enabled' => true,
-            'agentic_enabled' => true, 'guard_enabled' => true, 'grounding_check' => true,
+            'agentic_enabled' => true, 'guard_enabled' => true, 'guard_custom_enabled' => true, 'grounding_check' => true,
             'voice_output' => true, 'cache_enabled' => true, 'intent_enabled' => true,
             'file_settings' => ['in_enabled' => true, 'in_types' => ['pdf']],
             'builtin_tools' => ['current_datetime'],
@@ -109,7 +109,7 @@ class BotSettingsTabsTest extends TestCase
 
         $this->save('safety', ['guard_refusal' => 'Not here.'])->assertSessionHasNoErrors();
         $bot = $this->bot();
-        $this->assertFalse((bool) $bot->guard_enabled);
+        $this->assertFalse((bool) $bot->guard_custom_enabled);
         $this->assertFalse((bool) $bot->grounding_check);
         $this->assertSame('Not here.', $bot->guard_refusal);
 

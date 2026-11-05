@@ -102,6 +102,11 @@ class BotBrainController extends Controller
             'retrieval_min_similarity' => ['sometimes', 'numeric', 'min:0', 'max:1'],
             'guard_refusal' => ['nullable', 'string', 'max:500'],
             'guard_topics' => ['nullable', 'string', 'max:2000'],
+            'guard_output_rules' => ['nullable', 'string', 'max:2000'],
+            'guard_output_refusal' => ['nullable', 'string', 'max:500'],
+            // Read only from a super admin; see below.
+            'guard_exempt' => ['nullable', 'array'],
+            'guard_exempt.*' => [Rule::in(array_keys(AdminSettingsController::GUARD_CATEGORIES))],
             'retrieval_fallback' => ['required', 'in:say_unknown,answer_anyway'],
             'web_search_max_results' => ['required', 'integer', 'min:1', 'max:10'],
             'web_search_country' => ['nullable', 'string', 'size:2', 'alpha'],
@@ -178,9 +183,18 @@ class BotBrainController extends Controller
                 $validated[$switch] = $request->boolean($switch);
             }
         }
-        if ($in('safety')) {
-            $validated['guard_enabled'] = $request->boolean('guard_enabled');
+        // The admin guardrail has no switch any more: it runs on every bot.
+        // The bot's own guardrail does, read only from the form that shows it.
+        if ($section === 'safety' || ($section === null && $request->has('upgrades_present'))) {
+            $validated['guard_custom_enabled'] = $request->boolean('guard_custom_enabled');
         }
+
+        // What a bot may skip of the admin guardrail is a super admin's call
+        // alone. Anyone else's form may carry the field; it is ignored.
+        if ($in('safety') && $request->boolean('guard_exempt_present') && $request->user()->isSuperAdmin()) {
+            $bot->guard_exemptions = $this->exemptions($bot, $validated['guard_exempt'] ?? [], $request->user());
+        }
+        unset($validated['guard_exempt']);
         // Without a tab: only the form that has these switches may turn them
         // off, and an older client leaves them as they are.
         if ($section === 'brain' || ($section === null && $request->has('upgrades_present'))) {
@@ -297,8 +311,29 @@ class BotBrainController extends Controller
         'connectors' => ['agentic_max_calls', 'tools', 'skills', 'builtin_tools'],
         'files' => ['files_in_types', 'files_max_mb', 'files_per_message', 'files_daily', 'files_out_formats',
             'files_out_mode', 'files_retention_days'],
-        'safety' => ['guard_refusal', 'guard_topics'],
+        'safety' => ['guard_refusal', 'guard_topics', 'guard_output_rules', 'guard_output_refusal',
+            'guard_exempt'],
     ];
+
+    /**
+     * The categories a bot skips, keyed by category: a kept one keeps who
+     * granted it and when, a new one is signed by the super admin saving.
+     * Null when there are none.
+     */
+    private function exemptions(BotProfile $bot, array $chosen, $user): ?array
+    {
+        $before = $bot->guard_exemptions ?? [];
+        $after = [];
+        foreach (array_keys(AdminSettingsController::GUARD_CATEGORIES) as $key) {
+            if (in_array($key, $chosen, true)) {
+                $after[$key] = $before[$key] ?? [
+                    'by' => $user->id, 'by_name' => $user->name, 'at' => now()->toIso8601String(),
+                ];
+            }
+        }
+
+        return $after ?: null;
+    }
 
     /** The tab a save came from, or null for a form that predates the tabs. */
     private function section(Request $request): ?string

@@ -52,7 +52,8 @@ class GetBot extends Tool
                 . "{$files['per_message']} per message, {$files['daily']} a day)",
             'Files out: ' . $yes($files['out_enabled']) . ' (' . implode(', ', $files['out_formats']) . "; {$files['out_mode']}). "
                 . 'Visuals: ' . $yes($files['visuals']) . ". Files kept {$files['retention_days']} days.",
-            'Guard: ' . $yes($bot->guard_enabled) . '. Intent: ' . $yes($bot->intent_enabled)
+            'Admin guardrail: on' . ($bot->guard_exemptions ? ' (skips ' . implode(', ', array_keys($bot->guard_exemptions)) . ')' : '')
+                . '. Bot guardrail: ' . $yes($bot->guard_custom_enabled) . '. Intent: ' . $yes($bot->intent_enabled)
                 . '. Answer cache: ' . $yes($bot->cache_enabled) . '. Grounding check: ' . $yes($bot->grounding_check),
             'Voice out: ' . $yes($bot->voice_output) . ', voice in: ' . $yes($bot->voice_input),
             'Prompt: ' . mb_strimwidth((string) $bot->system_prompt, 0, 400, '…'),

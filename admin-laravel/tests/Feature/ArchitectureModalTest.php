@@ -64,6 +64,17 @@ class ArchitectureModalTest extends TestCase
             ->assertDontSee(route('admin.settings', 'models'), false);
     }
 
+    public function test_it_draws_the_two_layer_guardrail_and_the_welcome_screen(): void
+    {
+        $this->actingAs($this->superAdmin())
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSeeInOrder(['Welcome screen, when the bot has one', 'Admin guardrail', 'Bot guardrail', 'Held, with output rules'])
+            ->assertSee('Bot guardrail, input and output rules')
+            ->assertDontSee('Input guard')
+            ->assertDontSee('Guard model, in and out');
+    }
+
     public function test_the_modal_is_on_the_page_once(): void
     {
         $html = $this->actingAs($this->superAdmin())

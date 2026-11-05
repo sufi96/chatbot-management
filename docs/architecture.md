@@ -426,26 +426,76 @@ shown on the logs screen.
 
 ---
 
-### The guard
+### The guardrail, in two layers
 
-A bot with "Check messages and answers for harm" switched on sends the
-visitor's message to the `guard` role, at the same time as the follow-up
-reading. An unsafe verdict replaces the whole answer with the bot's refusal:
-no source is consulted and the answer model is never called. After a normal
-answer has streamed, the exchange is checked again, and an unsafe answer is
-flagged on its message for the operator. Checking before streaming would hold
-every answer back.
+**The admin guardrail** runs on every bot. A super admin chooses its harm
+categories (violence, illegal activity, sexual content, self-harm, hate,
+personal data, jailbreaks, political topics, copyright, profanity) and any
+install-wide topics under Admin Settings, Guard. The visitor's message goes to
+the `guard` role at the same time as the follow-up reading. A super admin can
+let one bot skip a category from that bot's Safety tab
+(`bot_profiles.guard_exemptions`, with who and when); the Guard page lists
+these exceptions. The console assistant (`is_platform`) is outside it: only
+people signed in to the console talk to it. Every failure lets the message
+through, because a guard that is down must not take every bot with it.
 
 The role takes a dedicated guard model, whose `Safety:` and `Categories:` lines
 are read directly, or a general model standing in for one, which is asked for
 JSON. Only unsafe blocks; Qwen3Guard's "Controversial" is recorded and let
-through. Every failure lets the message through, because a guard that is down
-must not take every bot with it.
+through. A dedicated guard has no label for profanity or for install topics,
+so those go to the bot's own model.
+
+**The bot guardrail** is a bot's own add-on (`guard_custom_enabled`, Safety
+tab): input rules (`guard_topics`, what visitors may not ask about) and output
+rules (`guard_output_rules`, what the bot must never say), checked by the bot's
+own model. It fails closed: a check that cannot run reads as broken, flagged
+`check_failed`, because a bot that set its own rules would rather refuse than
+risk breaking one. A broken input rule is flagged `bot_rule`.
+
+On the way in, both layers run beside the intent reading. Either blocking gets
+the bot's refusal: no source is consulted and the answer model is never
+called. When both block, the flag names the admin category.
+
+On the way out, a bot **without** output rules streams its answer, and the
+admin guardrail checks the exchange afterwards; an unsafe answer is flagged on
+its message for the operator. A bot **with** output rules has them added to its
+answer prompt, and its answer is **held**: nothing is sent until both layers
+have read it. It then goes out in one piece, or the bot's output refusal
+(`guard_output_refusal`) goes in its place. A replaced answer is kept in
+`chat_messages.withheld_content` for the operator, and is never cached,
+offered as a download or sent with its sources. A cached answer is held and
+checked the same way.
+
+The visitor's own welcome-screen details are passed to both layers, so saying
+the visitor's name back to them is not judged an exposure of personal data.
 
 | Concern | Lives in |
 |---|---|
-| Asking and reading the guard | `api-engine/guard.py` |
-| Refusing and flagging | `api-engine/routers/chat.py` |
+| Both layers, asking and reading | `api-engine/guard.py` |
+| Refusing, holding, replacing, flagging | `api-engine/routers/chat.py` |
+| Safety tab, exemptions | `admin-laravel/app/Http/Controllers/BotBrainController.php` |
+
+### The welcome screen
+
+A bot can show a welcome screen before the chat (`welcome_enabled`, Appearance
+tab): text, images, a notice the visitor must agree to, page breaks and up to
+ten fields (short or long text, number, email, phone, date, choice), on one
+page or several (`welcome_layout`). The blocks are cleaned by the portal
+(`App\Support\WelcomeBlocks`): unknown types dropped, text stripped and
+capped, an image only a web address, a field's key worked out from its label.
+
+The widget keeps the answers in session storage and sends them once, with the
+first message. The engine keeps only the fields the bot asks for, cleaned and
+capped, on `chat_conversations.visitor_details`. The model is told them in a
+block headed "About the visitor (given by them before the chat, not
+verified)"; a value the injection shield flags is kept for the operator but
+never put in that block. The transcript shows them in a Visitor details panel.
+
+| Concern | Lives in |
+|---|---|
+| The rules the widget follows | `widget/welcome.js` |
+| Cleaning and the prompt block | `api-engine/visitor.py` |
+| The editor | `admin-laravel/resources/views/bots/_welcome-screen.blade.php` |
 
 ### The answer cache
 
@@ -457,7 +507,7 @@ close gets the stored answer and citations at once: no retrieval, no model.
 What is never cached: an answer that used the database or the web (records and
 pages change); a follow-up that was not rewritten into a standalone question
 (it means something different in every conversation); an answer the guard,
-grounding check or leak watch flagged. Rows expire after `cache_ttl_hours`, at
+grounding check or leak watch flagged, or that an output rule replaced. Rows expire after `cache_ttl_hours`, at
 most 500 are kept per bot, and a bot's rows are dropped when a collection it
 reads is re-indexed or deleted from, and when its Behaviour is saved. The
 question is embedded once for the lookup and that vector is handed to
@@ -469,8 +519,8 @@ With `grounding_check` (Behaviour, Safety), every answer drawn from a source is
 put to the `verify` role beside the material it was given, after it has
 streamed. The verdict is stored on the message (`grounded`, `grounding_note`):
 supported, or the first claim the material does not back, such as an invented
-price. It flags rather than prevents, as the output guard does, since holding
-every answer back would make every bot slow. An unsupported answer is never
+price. It flags rather than prevents, as the admin guardrail does on a
+streamed answer, since holding every answer back would make every bot slow. An unsupported answer is never
 cached, and analytics counts them. Answers with no material are not checked.
 
 | Concern | Lives in |
@@ -487,7 +537,7 @@ cached, and analytics counts them. Answers with no material are not checked.
 
 The defences against prompt injection and prompt leaks, in the order a message
 meets them. The first six need no model, cost nothing measurable, and run on
-every bot whether or not it has the guard on. The switchable ones are
+every bot whatever its guardrail settings. The switchable ones are
 install-wide choices under Admin Settings, Security, all on by default.
 
 **1. The conversation comes from the engine's records.** The widget sends its
@@ -535,8 +585,8 @@ reference is blanked rather than stopped. A paraphrased leak carries no
 reference, so the finished answer is also compared with the bot's own prompt,
 and an 80-character run copied word for word is flagged.
 
-**7. The guard model** (per bot, see The guard above) judges what patterns
-cannot, on the way in and the way out. **8. The grounding check** (per bot)
+**7. The guardrail** (two layers, see The guardrail above) judges what
+patterns cannot, on the way in and the way out. **8. The grounding check** (per bot)
 catches an answer that invents what its sources do not say.
 
 The SQL path has its own defences, unchanged: one SELECT, an allowlist of
@@ -592,8 +642,8 @@ About: Returns, warranty and shipping terms for retail customers
 When retrieval ran and found nothing, a bot set to `say_unknown` gets an
 instruction to say so rather than guess. A bot set to `answer_anyway` does not.
 
-Generation then streams over Server-Sent Events. A `sources` event goes out
-first, so the widget can name its citations before the first token arrives; an
+Generation then streams over Server-Sent Events, unless the bot's output rules
+hold the answer (see The guardrail). A `sources` event goes out first, so the widget can name its citations before the first token arrives; an
 older widget simply ignores an event type it does not know. It carries the
 `kind` of the source that answered as well as the titles, because a title never
 says where it came from, and the widget marks each chip with it: a book for the
@@ -697,6 +747,8 @@ rejected if it escapes, even though stored paths are not user input today.
 | Answer cache | `api-engine/answer_cache.py` |
 | Grounding check | `api-engine/grounding.py` |
 | History, injection shield, spotlight, leak canary | `api-engine/history.py`, `shield.py`, `spotlight.py`, `leak.py` |
+| Two-layer guardrail | `api-engine/guard.py` |
+| Welcome-screen visitor details | `api-engine/visitor.py`, `widget/welcome.js` |
 | Should we search at all | `api-engine/kb/gating.py` |
 | Re-index after a model change | `api-engine/kb/reindex.py` |
 | Admin plane, token guarded | `api-engine/routers/kb.py` |

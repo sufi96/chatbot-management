@@ -101,7 +101,9 @@
             ['Injection shield, retrieved material', 'on', 'Passages written as instructions are dropped. Security.'],
             ['Spotlighting', 'on', 'All material wrapped and marked as data, never instructions. Always.'],
             ['Prompt leak canary', 'on', 'A secret marker stops a reply reciting its prompt. Security, Prompt leak guard.'],
-            ['Guard model, in and out', 'choice', 'Categories and topics. Per bot under Behaviour; rules under Guard.'],
+            ['Admin guardrail, in and out', 'on', 'Ten harm categories and install-wide topics, on every bot. Fails open. A super admin can exempt one bot from a category on its Safety tab; the console assistant is outside it.'],
+            ['Bot guardrail, input and output rules', 'choice', 'A bot\'s own topics it refuses and things it must never say, checked by its own model. Output rules hold the answer until it passes. Fails closed. Safety tab.'],
+            ['Welcome-screen details marked unverified', 'choice', 'What a visitor typed before the chat reaches the model as their own word, not a record; values worded as instructions never do. Appearance, Welcome screen.'],
             ['Origin allowlist, message cap, read-only SQL', 'on', 'Per workspace, 4,000 characters, SELECT only.'],
             ['Voice in and out', 'choice', 'Four voices, English and Malay, female and male: the browser, Azure Speech or a speech server. Behaviour, Voice; Admin settings, Voice.'],
             ['Web search keys per workspace', 'choice', 'A workspace brings its own Tavily or Brave key, never shown again once saved. Behaviour, Web search.'],
@@ -158,14 +160,14 @@
                         <div class="arch-node arch-edge" style="grid-area: site;">
                             <i class="bi bi-window"></i>
                             <strong>Customer website</strong>
-                            <span>One &lt;script&gt; tag loads the chat widget, a Shadow DOM bubble with no dependencies.</span>
+                            <span>One &lt;script&gt; tag loads the chat widget, a Shadow DOM bubble with no dependencies, with an optional welcome screen before the chat.</span>
                         </div>
                         <div class="arch-link arch-link-down" style="grid-area: l1;"><span>SSE token stream</span></div>
 
                         <div class="arch-node arch-core" style="grid-area: engine;">
                             <i class="bi bi-lightning-charge"></i>
                             <strong>api-engine <code>:8000</code></strong>
-                            <span>FastAPI. Streams answers, runs the security layers, guard and intent, consults sources combined or in the bot's order, chunks, embeds, retrieves (vectors + BM25), reranks, caches and checks answers.</span>
+                            <span>FastAPI. Streams answers, runs the security layers, the two-layer guardrail and intent, consults sources combined or in the bot's order, chunks, embeds, retrieves (vectors + BM25), reranks, caches and checks answers.</span>
                         </div>
                         <div class="arch-link" style="grid-area: l2;"><span>admin token: index, search, list models</span><span>portal token: run a SQL query</span></div>
 
@@ -200,15 +202,19 @@
                         <div><i class="bi bi-diagram-2"></i><span><strong>Two services, one database.</strong> The only contract between them is the table schema; they share no code.</span></div>
                         <div><i class="bi bi-sort-numeric-down"></i><span><strong>The operator picks the source.</strong> No model routes between them. By default the knowledge base and database answer together; a bot can use a fixed order instead.</span></div>
                         <div><i class="bi bi-arrow-return-left"></i><span><strong>Blank falls back.</strong> A model job with no provider does what the system did before the job existed.</span></div>
-                        <div><i class="bi bi-shield-lock"></i><span><strong>Defence in layers.</strong> Patterns, markers and records stop prompt injection without a model; the guard model and answer check add judgement on top.</span></div>
+                        <div><i class="bi bi-shield-lock"></i><span><strong>Defence in layers.</strong> Patterns, markers and records stop prompt injection without a model; the admin guardrail, each bot's own rules and the answer check add judgement on top.</span></div>
                         <div><i class="bi bi-toggles"></i><span><strong>Competing techniques are a choice.</strong> BM25 or Postgres search, HyDE or multi-query, cache or not: each is a setting, off or neutral until switched on.</span></div>
-                        <div><i class="bi bi-shield-check"></i><span><strong>Failure is quiet for visitors.</strong> A guard, source or model that is down lets the conversation carry on, and the log says why.</span></div>
+                        <div><i class="bi bi-shield-check"></i><span><strong>Failure is quiet, except for a bot's own rules.</strong> A source, model or admin guard that is down lets the conversation carry on, and the log says why. A bot's own rules refuse rather than risk being broken.</span></div>
                     </div>
                 </div>
 
                 {{-- Answering --------------------------------------------- --}}
                 <div class="tab-pane fade" id="arch-chat" role="tabpanel">
                     <ol class="arch-steps">
+                        <li>
+                            <div class="arch-step-title">Welcome screen, when the bot has one</div>
+                            <div class="arch-step-body">Before the chat opens, the visitor reads the bot's notice, agrees where asked and fills in its fields, on one page or several. The answers go with the first message and are kept on the conversation. The model is told them as the visitor's own word, not a record; a value worded as an instruction is kept for the operator but never shown to it.</div>
+                        </li>
                         <li>
                             <div class="arch-step-title">Message arrives</div>
                             <div class="arch-step-body">An origin not on the workspace's allowlist gets 403, and a message over 4,000 characters is refused. The conversation so far is read from the engine's own records, not from the browser, so a visitor cannot invent earlier turns.</div>
@@ -223,13 +229,15 @@
                         <li>
                             <div class="arch-step-title">Read it, in parallel</div>
                             <div class="arch-row">
-                                <div class="arch-chip-card"><i class="bi bi-shield-check"></i><strong>Input guard</strong><span>Blocks the categories and topics set under Guard. Unsafe gets the bot's refusal and nothing else runs.</span></div>
+                                <div class="arch-chip-card"><i class="bi bi-shield-check"></i><strong>Admin guardrail</strong><span>The harm categories and topics set under Guard, on every bot. Lets the message through if it cannot run.</span></div>
+                                <div class="arch-chip-card"><i class="bi bi-shield-lock"></i><strong>Bot guardrail</strong><span>The bot's own input rules, when switched on. Refuses if it cannot run.</span></div>
                                 <div class="arch-chip-card"><i class="bi bi-signpost-split"></i><strong>Intent</strong><span><em>chat</em> or <em>facts</em>, and the follow-up rewritten as a question that stands on its own. On for new bots.</span></div>
                             </div>
+                            <div class="arch-step-body mt-2">Either guardrail blocking gets the bot's refusal and nothing else runs. When both block, the flag names the admin category.</div>
                         </li>
                         <li>
                             <div class="arch-step-title">Answer cache, when the bot keeps one</div>
-                            <div class="arch-step-body">A question worded close enough to one answered from the knowledge base before gets that answer back at once: no search, no model. Only standalone questions; never database or web answers.</div>
+                            <div class="arch-step-body">A question worded close enough to one answered from the knowledge base before gets that answer back at once: no search, no model. Only standalone questions; never database or web answers. A bot with output rules checks a cached answer like a fresh one.</div>
                         </li>
                         <li>
                             <div class="arch-step-title">Sources, the way the bot is set to ask them</div>
@@ -278,16 +286,49 @@
                         </li>
                         <li>
                             <div class="arch-step-title">Answer</div>
-                            <div class="arch-step-body">The bot's model reads its prompt and the material, which is wrapped and marked as reference rather than instructions, and streams over SSE. The prompt carries a secret marker: a reply that starts reciting its instructions is stopped before the marker shows, replaced with the refusal, and flagged.</div>
+                            <div class="arch-step-body">The bot's model reads its prompt and the material, which is wrapped and marked as reference rather than instructions. The prompt carries a secret marker: a reply that starts reciting its instructions is stopped before the marker shows, replaced with the refusal, and flagged.</div>
+
+                            {{-- How the answer reaches the visitor: streamed, or
+                                 held while a bot with output rules checks it. --}}
+                            <div class="arch-modes mt-2">
+                                <div class="arch-mode arch-mode-default">
+                                    <div class="arch-mode-title">
+                                        <i class="bi bi-broadcast"></i> Streamed <span class="arch-mode-badge">default</span>
+                                    </div>
+                                    <div class="arch-flow">
+                                        <span class="arch-pill"><i class="bi bi-list-ol"></i> Sources</span>
+                                        <span class="arch-flow-arrow"><i class="bi bi-arrow-right"></i></span>
+                                        <span class="arch-pill"><i class="bi bi-type"></i> Tokens</span>
+                                        <span class="arch-flow-arrow"><i class="bi bi-arrow-right"></i><small>after</small></span>
+                                        <span class="arch-pill"><i class="bi bi-flag"></i> Checks flag</span>
+                                    </div>
+                                    <p class="arch-mode-note">The visitor reads the answer as it is written over SSE. The checks that follow can only flag it for the operator.</p>
+                                </div>
+                                <div class="arch-mode">
+                                    <div class="arch-mode-title">
+                                        <i class="bi bi-hourglass-split"></i> Held, with output rules
+                                    </div>
+                                    <div class="arch-flow">
+                                        <span class="arch-pill"><i class="bi bi-type"></i> Whole answer</span>
+                                        <span class="arch-flow-arrow"><i class="bi bi-arrow-right"></i><small>both layers</small></span>
+                                        <span class="arch-pill arch-pill-out"><i class="bi bi-check2"></i> Sent in one piece</span>
+                                    </div>
+                                    <div class="arch-flow arch-flow-fallback">
+                                        <span class="arch-flow-arrow"><i class="bi bi-arrow-return-right"></i><small>breaks a rule</small></span>
+                                        <span class="arch-pill"><i class="bi bi-slash-circle"></i> Output refusal</span>
+                                    </div>
+                                    <p class="arch-mode-note">Nothing goes out until the admin guardrail and the bot's output rules have read it. A replaced answer is kept for the operator as the withheld answer, and is never cached, offered as a download or sent with its sources.</p>
+                                </div>
+                            </div>
                         </li>
                         <li>
-                            <div class="arch-step-title">Check and record, after the visitor has the answer</div>
+                            <div class="arch-step-title">Check and record</div>
                             <div class="arch-row">
-                                <div class="arch-chip-card"><i class="bi bi-shield-check"></i><strong>Output guard</strong><span>Flags an unsafe answer for review.</span></div>
+                                <div class="arch-chip-card"><i class="bi bi-shield-check"></i><strong>Admin guardrail</strong><span>Flags a streamed answer that is unsafe, for review. A held answer was already checked.</span></div>
                                 <div class="arch-chip-card"><i class="bi bi-patch-check"></i><strong>Answer check</strong><span>Flags a claim the material does not support, such as an invented price.</span></div>
                                 <div class="arch-chip-card"><i class="bi bi-lightning"></i><strong>Cache</strong><span>A clean knowledge-base answer is kept for the next visitor who asks.</span></div>
                             </div>
-                            <div class="arch-step-body mt-2">The message stores its intent, SQL, flags, grounding verdict, cache hit, timings, tokens and the model behind each job.</div>
+                            <div class="arch-step-body mt-2">The message stores its intent, SQL, flags, any withheld answer, grounding verdict, cache hit, timings, tokens and the model behind each job; the conversation keeps the visitor's welcome-screen details.</div>
                         </li>
                     </ol>
                 </div>

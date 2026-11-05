@@ -64,6 +64,7 @@ class Coverage
         'bots.brain.update' => 'tool:set_bot_sources,set_file_settings',
         'bots.brain.cache.clear' => 'tool:clear_answer_cache',
         'bots.brain.voice-preview' => 'never: plays audio in the page',
+        'bots.welcome-image' => 'never: an image upload from the welcome screen editor',
         'bots.embed' => 'later: hand over a bot\'s embed snippet',
         'admin.bots.index' => 'tool:list_bots',
         'admin.bots.destroy' => self::DELETE,

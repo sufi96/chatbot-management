@@ -147,7 +147,7 @@ Nothing in the engine changes for a new tool. The engine asks the portal for the
 - `admin.settings.reindex`: re-index every knowledge base
 - `admin.settings.speech-server`: check the speech server
 
-### Never (28 routes)
+### Never (29 routes)
 
 - `login`: signing in is the person's own act
 - `logout`: signing out is the person's own act
@@ -162,6 +162,7 @@ Nothing in the engine changes for a new tool. The engine asks the portal for the
 - `bots.create`: a page or form, not an action; its data is read by the tools named on its actions
 - `bots.brain`: the old Behaviour address, now a redirect to its tab
 - `bots.brain.voice-preview`: plays audio in the page
+- `bots.welcome-image`: an image upload from the welcome screen editor
 - `kb.playground`: a page or form, not an action; its data is read by the tools named on its actions
 - `connectors.store`: carries a secret, and a chat transcript is no place for one (connector auth)
 - `connectors.update`: carries a secret, and a chat transcript is no place for one (connector auth)

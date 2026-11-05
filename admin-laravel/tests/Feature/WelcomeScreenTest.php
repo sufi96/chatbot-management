@@ -146,4 +146,30 @@ class WelcomeScreenTest extends TestCase
             ->post(route('bots.welcome-image', 'bot_1'), ['image' => UploadedFile::fake()->image('poster.png')])
             ->assertForbidden();
     }
+
+    public function test_the_appearance_tab_has_the_welcome_card(): void
+    {
+        BotProfile::find('bot_1')->update(['welcome_blocks' => [['type' => 'text', 'text' => 'Selamat datang ke kaunter']]]);
+
+        $this->actingAs($this->editor)->withSession(['active_system_id' => 'sys_test'])
+            ->get(route('bots.edit', 'bot_1'))
+            ->assertOk()
+            ->assertSee('Welcome screen')
+            ->assertSee('name="welcome_blocks_json"', false)
+            ->assertSee('name="welcome_present"', false)
+            ->assertSee('name="welcome_enabled"', false)
+            ->assertSee('aria-label="Layout"', false)
+            ->assertSee('name="welcome_start_label"', false)
+            ->assertSee('name="character_image"', false)
+            ->assertSee('Selamat datang ke kaunter', false)
+            ->assertSee(route('bots.welcome-image', 'bot_1'), false);
+    }
+
+    public function test_a_new_bot_form_has_no_welcome_card(): void
+    {
+        $this->actingAs($this->editor)->withSession(['active_system_id' => 'sys_test'])
+            ->get(route('bots.create'))
+            ->assertOk()
+            ->assertDontSee('name="welcome_present"', false);
+    }
 }

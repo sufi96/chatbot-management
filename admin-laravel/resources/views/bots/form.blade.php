@@ -434,6 +434,25 @@
                                     'transparent_fit' => 'Tall or wide art without cropping.']])
                             </div>
                         </div>
+
+                        {{-- Character: a full-height picture standing beside the open chat. --}}
+                        <div class="col-12 col-md-6">
+                            <label for="character_image_input" class="form-label small mb-1">Character beside the chat</label>
+                            <x-info-tip text="A tall picture with a transparent background, standing outside the open chat on the side facing the page. Hidden on phones. PNG, JPG, GIF, SVG or WebP, up to 2 MB." />
+                            <input type="file" name="character_image" id="character_image_input" accept=".png,.jpg,.jpeg,.gif,.svg,.webp"
+                                   class="form-control form-control-sm @error('character_image') is-invalid @enderror">
+                            @error('character_image')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            @if($bot->widget_character_url)
+                                <div class="mt-2 d-flex align-items-center gap-2 p-2"
+                                     style="border: 1px solid var(--border); border-radius: var(--r-sm);">
+                                    <img src="{{ $bot->widget_character_url }}" alt="Current character" style="height: 56px; width: auto;">
+                                    <div class="form-check mb-0">
+                                        <input class="form-check-input" type="checkbox" name="remove_character_image" value="1" id="remove_character_image">
+                                        <label class="form-check-label" for="remove_character_image" style="font-size: 0.75rem;">Remove</label>
+                                    </div>
+                                </div>
+                            @endif
+                        </div>
                     </div>
                 </section>
                     </div>
@@ -442,6 +461,10 @@
                     </div>
                 </div>
             </div>
+
+            @if($isEdit)
+                @include('bots._welcome-screen')
+            @endif
 
             {{-- Sticky action bar: the form is long, so Save follows you down it.
                  A new bot has nothing to compare against, so its bar always shows. --}}

@@ -320,7 +320,7 @@ class BotProfileController extends Controller
             $validated['welcome_enabled'] = $request->boolean('welcome_enabled');
             $validated['welcome_layout'] = $validated['welcome_layout'] ?? 'single';
             $validated['welcome_start_label'] = trim((string) ($validated['welcome_start_label'] ?? '')) ?: null;
-            $validated['welcome_blocks'] = WelcomeBlocks::clean((array) json_decode($validated['welcome_blocks_json'] ?? '[]', true));
+            $validated['welcome_blocks'] = WelcomeBlocks::clean((array) json_decode($validated['welcome_blocks_json'] ?? '[]', true), url('/'));
         } else {
             unset($validated['welcome_layout'], $validated['welcome_start_label']);
         }

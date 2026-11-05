@@ -80,6 +80,17 @@ class WelcomeScreenTest extends TestCase
         $this->assertSame('Selamat datang', $bot->welcome_blocks[0]['text']);
     }
 
+    public function test_a_storage_image_path_is_saved_as_a_full_address(): void
+    {
+        $this->save([
+            'welcome_present' => '1', 'welcome_layout' => 'single',
+            'welcome_blocks_json' => json_encode([['type' => 'image', 'url' => '/storage/bots/welcome/a.png']]),
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(url('/storage/bots/welcome/a.png'), BotProfile::find('bot_1')->welcome_blocks[0]['url']);
+        $this->assertStringStartsWith('http', BotProfile::find('bot_1')->welcome_blocks[0]['url']);
+    }
+
     public function test_an_unticked_switch_turns_the_welcome_screen_off(): void
     {
         BotProfile::find('bot_1')->update(['welcome_enabled' => true]);

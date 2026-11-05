@@ -30,8 +30,12 @@ class WelcomeBlocks
 
     public const DEFAULT_AGREE_LABEL = 'I have read and agree';
 
-    /** The blocks to save, in order. */
-    public static function clean(array $blocks): array
+    /**
+     * The blocks to save, in order. $origin is the portal's own address: an
+     * image given as a /storage/ path is saved against it, since the widget
+     * runs on other sites and draws only full web addresses.
+     */
+    public static function clean(array $blocks, string $origin = ''): array
     {
         $out = [];
         $keys = [];
@@ -47,7 +51,7 @@ class WelcomeBlocks
 
             $type = $block['type'] ?? null;
             $clean = match ($type) {
-                'image' => self::image($block),
+                'image' => self::image($block, $origin),
                 'text' => ['type' => 'text', 'text' => self::text($block['text'] ?? '', self::TEXT_CHARS)],
                 'notice' => self::notice($block),
                 'page_break' => ['type' => 'page_break'],
@@ -89,11 +93,14 @@ class WelcomeBlocks
         return mb_substr(trim(strip_tags((string) (is_scalar($value) ? $value : ''))), 0, $max);
     }
 
-    private static function image(array $block): ?array
+    private static function image(array $block, string $origin = ''): ?array
     {
         $url = trim((string) (is_scalar($block['url'] ?? null) ? $block['url'] : ''));
         if (!preg_match('#^(https?://|/storage/)#i', $url) || strlen($url) > 500) {
             return null;
+        }
+        if ($origin !== '' && str_starts_with(strtolower($url), '/storage/')) {
+            $url = rtrim($origin, '/') . $url;
         }
 
         return ['type' => 'image', 'url' => $url, 'alt' => self::text($block['alt'] ?? '', 200)];

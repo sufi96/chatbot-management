@@ -45,6 +45,16 @@ class WelcomeBlocksTest extends TestCase
         ], $clean);
     }
 
+    public function test_a_storage_path_is_saved_against_the_portal(): void
+    {
+        $clean = WelcomeBlocks::clean([
+            ['type' => 'image', 'url' => '/storage/bots/welcome/a.png'],
+            ['type' => 'image', 'url' => 'https://cdn.test/b.png'],
+        ], 'https://portal.test/');
+        $this->assertSame(['https://portal.test/storage/bots/welcome/a.png', 'https://cdn.test/b.png'],
+            array_column($clean, 'url'));
+    }
+
     public function test_limits_hold(): void
     {
         $many = array_fill(0, 25, ['type' => 'text', 'text' => 'Hi']);

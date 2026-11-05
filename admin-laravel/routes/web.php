@@ -53,6 +53,7 @@ Route::middleware(['auth', 'system.access'])->group(function () {
     Route::post('/bots', [BotProfileController::class, 'store'])->name('bots.store');
     Route::get('/bots/{id}/edit', [BotProfileController::class, 'edit'])->name('bots.edit');
     Route::put('/bots/{id}', [BotProfileController::class, 'update'])->name('bots.update');
+    Route::post('/bots/{id}/welcome-image', [BotProfileController::class, 'welcomeImage'])->name('bots.welcome-image');
     Route::delete('/bots/{id}', [BotProfileController::class, 'destroy'])->name('bots.destroy');
     // A bot's settings after Appearance, a tab each: see BotBrainController::TAB_NAMES.
     // The Connectors tab was called Agents at first.

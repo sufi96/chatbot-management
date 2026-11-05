@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\WelcomeBlocks;
 use App\Http\Controllers\Concerns\PicksProviders;
 use App\Models\BotProfile;
 use App\Models\System;
@@ -227,6 +228,10 @@ class BotProfileController extends Controller
             'offline_launcher_shape' => ['nullable', 'string', 'in:circle,circle_transparent,transparent_fit,cutout_circle,cutout_ring'],
             'offline_close_icon' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,svg,webp', 'max:2048'],
             'offline_close_shape' => ['nullable', 'string', 'in:circle,circle_transparent,transparent_fit,cutout_circle,cutout_ring'],
+            'character_image' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,svg,webp', 'max:2048'],
+            'welcome_layout' => ['nullable', 'in:single,pages'],
+            'welcome_start_label' => ['nullable', 'string', 'max:60'],
+            'welcome_blocks_json' => ['nullable', 'string', 'max:60000', 'json'],
         ] + $this->offlineStyleRules());
 
         $validated['is_active'] = $request->boolean('is_active');
@@ -300,9 +305,45 @@ class BotProfileController extends Controller
 
         $validated['offline_style'] = $this->offlineStyle($request, $bot->offline_style ?? []);
 
+        // The picture beside the open chat, kept with the avatars.
+        if ($request->boolean('remove_character_image')) {
+            $validated['widget_character_url'] = null;
+        } elseif ($request->hasFile('character_image')) {
+            $path = $request->file('character_image')->store('bots/avatars', 'public');
+            $validated['widget_character_url'] = asset('storage/' . $path);
+        }
+        unset($validated['character_image']);
+
+        // Only a form with the Welcome screen card changes it; anything else
+        // that saves this page leaves it as it was.
+        if ($request->boolean('welcome_present')) {
+            $validated['welcome_enabled'] = $request->boolean('welcome_enabled');
+            $validated['welcome_layout'] = $validated['welcome_layout'] ?? 'single';
+            $validated['welcome_start_label'] = trim((string) ($validated['welcome_start_label'] ?? '')) ?: null;
+            $validated['welcome_blocks'] = WelcomeBlocks::clean((array) json_decode($validated['welcome_blocks_json'] ?? '[]', true));
+        } else {
+            unset($validated['welcome_layout'], $validated['welcome_start_label']);
+        }
+        unset($validated['welcome_blocks_json']);
+
         $bot->update($validated);
 
         return redirect()->route('bots.edit', $bot->id)->with('success', 'Bot profile updated successfully!');
+    }
+
+    /**
+     * A picture for a welcome-screen block, uploaded on its own so the
+     * editor can show it before the page is saved. Same rules as the avatar.
+     */
+    public function welcomeImage(Request $request, string $id)
+    {
+        $bot = BotProfile::findOrFail($id);
+        abort_unless($request->user()->canManageSystem($bot->system_id, 'editor'), 403);
+
+        $request->validate(['image' => ['required', 'image', 'mimes:png,jpg,jpeg,gif,svg,webp', 'max:2048']]);
+        $path = $request->file('image')->store('bots/welcome', 'public');
+
+        return response()->json(['url' => asset('storage/' . $path)]);
     }
 
     public function destroy(Request $request, string $id)

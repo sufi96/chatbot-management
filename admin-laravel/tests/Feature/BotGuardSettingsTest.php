@@ -353,4 +353,13 @@ legal advice", $bot->fresh()->guard_topics);
             ->assertSee('Bot rules could not be checked', false)
             ->assertSee('Withheld answer', false);
     }
+
+    public function test_the_transcript_script_never_hides_its_body(): void
+    {
+        // A `var body` inside the message loop is hoisted over the transcript's
+        // own body, and every transcript then fails to draw.
+        $script = file_get_contents(resource_path('views/logs/_transcript.blade.php'));
+        $loop = substr($script, strpos($script, 'data.messages.forEach'));
+        $this->assertStringNotContainsString('var body', $loop);
+    }
 }

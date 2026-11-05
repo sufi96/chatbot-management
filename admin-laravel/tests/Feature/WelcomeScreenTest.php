@@ -172,4 +172,39 @@ class WelcomeScreenTest extends TestCase
             ->assertOk()
             ->assertDontSee('name="welcome_present"', false);
     }
+
+    public function test_the_transcript_carries_the_visitors_details(): void
+    {
+        BotProfile::find('bot_1')->update(['welcome_blocks' => [
+            ['type' => 'field', 'key' => 'name', 'label' => 'Nama', 'input' => 'short_text'],
+            ['type' => 'notice', 'text' => 'Rakaman perbualan ini disimpan untuk tujuan kualiti dan latihan kakitangan kami di kaunter.', 'must_agree' => true],
+        ]]);
+        \App\Models\ChatConversation::create(['id' => 'conv_1', 'bot_id' => 'bot_1', 'session_id' => 's1', 'origin' => ''])
+            ->forceFill(['visitor_details' => ['values' => ['name' => 'Aisyah', 'gone' => 'x'], 'agreed' => ['1' => '2026-11-05T01:00:00Z']]])
+            ->save();
+
+        $this->actingAs($this->editor)->get(route('logs.transcript', 'conv_1'))
+            ->assertOk()
+            ->assertJsonPath('visitor_details', [['label' => 'Nama', 'value' => 'Aisyah'], ['label' => 'gone', 'value' => 'x']])
+            ->assertJsonPath('agreed.0.at', '2026-11-05T01:00:00Z')
+            ->assertJsonPath('agreed.0.text', fn ($text) => mb_strlen($text) <= 80 && str_starts_with($text, 'Rakaman'));
+    }
+
+    public function test_a_conversation_without_details_has_empty_lists(): void
+    {
+        \App\Models\ChatConversation::create(['id' => 'conv_2', 'bot_id' => 'bot_1', 'session_id' => 's2', 'origin' => '']);
+
+        $this->actingAs($this->editor)->get(route('logs.transcript', 'conv_2'))
+            ->assertOk()
+            ->assertJsonPath('visitor_details', [])
+            ->assertJsonPath('agreed', []);
+    }
+
+    public function test_the_conversations_page_draws_the_panel(): void
+    {
+        $this->actingAs($this->editor)->withSession(['active_system_id' => 'sys_test'])
+            ->get(route('logs.index'))
+            ->assertOk()
+            ->assertSee('Visitor details', false);
+    }
 }

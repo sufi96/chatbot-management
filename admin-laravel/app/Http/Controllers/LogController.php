@@ -69,8 +69,39 @@ class LogController extends Controller
             'started_at' => $conversation->created_at?->format('M j, Y · H:i'),
             'message_count' => $conversation->messages->count(),
             'models' => $this->modelsUsed($conversation),
+            ...$this->visitorDetails($conversation),
             'messages' => $conversation->messages,
         ]);
+    }
+
+    /**
+     * What the visitor gave on the welcome screen, by the labels the bot's
+     * welcome screen has now: a field since removed shows its key, and each
+     * notice shows the start of its text beside when it was agreed.
+     */
+    private function visitorDetails(ChatConversation $conversation): array
+    {
+        $given = $conversation->visitor_details ?? [];
+        $blocks = $conversation->bot?->welcome_blocks ?? [];
+        $labels = [];
+        foreach ($blocks as $block) {
+            if (($block['type'] ?? null) === 'field' && isset($block['key'])) {
+                $labels[$block['key']] = $block['label'] ?? $block['key'];
+            }
+        }
+
+        $details = [];
+        foreach ((array) ($given['values'] ?? []) as $key => $value) {
+            $details[] = ['label' => $labels[$key] ?? (string) $key, 'value' => (string) $value];
+        }
+
+        $agreed = [];
+        foreach ((array) ($given['agreed'] ?? []) as $index => $at) {
+            $text = $blocks[(int) $index]['text'] ?? 'A notice';
+            $agreed[] = ['text' => mb_strimwidth(strip_tags((string) $text), 0, 80, '…'), 'at' => (string) $at];
+        }
+
+        return ['visitor_details' => $details, 'agreed' => $agreed];
     }
 
     /**

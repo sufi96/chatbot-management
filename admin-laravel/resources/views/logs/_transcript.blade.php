@@ -18,6 +18,7 @@
                 <button type="button" class="btn-close transcript-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body overflow-auto transcript-body" id="transcriptBody"></div>
+            {{-- Visitor details: what the visitor gave on the welcome screen. Drawn by renderVisitor. --}}
             {{-- Which model did each job across the session, out of the way. --}}
             <div class="modal-footer transcript-foot" id="transcriptFoot" hidden>
                 <span class="transcript-foot-label">Models</span>
@@ -146,6 +147,43 @@
         document.getElementById('transcriptFoot').hidden = models.children.length === 0;
     }
 
+    // What the visitor gave on the welcome screen before the chat, at the top
+    // of the transcript. Their own words, so drawn as text only.
+    function renderVisitor(body, data) {
+        var details = data.visitor_details || [];
+        var agreed = data.agreed || [];
+        if (!details.length && !agreed.length) { return; }
+
+        var panel = document.createElement('div');
+        panel.className = 'mb-3 p-2';
+        panel.style.border = '1px solid var(--border)';
+        panel.style.borderRadius = 'var(--r-sm)';
+        panel.style.fontSize = '0.8125rem';
+        var title = document.createElement('div');
+        title.className = 'fw-semibold mb-1';
+        title.innerHTML = '<i class="bi bi-person-vcard"></i> ';
+        title.appendChild(document.createTextNode('Visitor details'));
+        panel.appendChild(title);
+
+        details.forEach(function (row) {
+            var line = document.createElement('div');
+            var label = document.createElement('span');
+            label.className = 'text-muted';
+            label.textContent = row.label + ': ';
+            line.appendChild(label);
+            line.appendChild(document.createTextNode(row.value));
+            panel.appendChild(line);
+        });
+        agreed.forEach(function (row) {
+            var line = document.createElement('div');
+            line.className = 'text-muted';
+            var when = row.at ? new Date(row.at) : null;
+            line.textContent = 'Agreed ' + (when && !isNaN(when) ? when.toLocaleString() : row.at) + ': ' + row.text;
+            panel.appendChild(line);
+        });
+        body.appendChild(panel);
+    }
+
     function viewTranscript(convId) {
         var modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('transcriptModal'));
         var body = document.getElementById('transcriptBody');
@@ -164,6 +202,7 @@
             .then(function (data) {
                 renderTranscriptHead(data);
                 body.innerHTML = '';
+                renderVisitor(body, data);
 
                 if (!data.messages || data.messages.length === 0) {
                     body.innerHTML = '<div class="empty"><i class="bi bi-chat-left-text"></i>' +
@@ -410,14 +449,14 @@
                         var summary = document.createElement('summary');
                         summary.className = 'text-muted';
                         summary.textContent = 'Withheld answer';
-                        var body = document.createElement('div');
-                        body.className = 'p-2 mt-1';
-                        body.style.whiteSpace = 'pre-wrap';
-                        body.style.border = '1px dashed var(--border-strong)';
-                        body.style.borderRadius = 'var(--r-sm)';
-                        body.textContent = msg.withheld_content;
+                        var withheldText = document.createElement('div');
+                        withheldText.className = 'p-2 mt-1';
+                        withheldText.style.whiteSpace = 'pre-wrap';
+                        withheldText.style.border = '1px dashed var(--border-strong)';
+                        withheldText.style.borderRadius = 'var(--r-sm)';
+                        withheldText.textContent = msg.withheld_content;
                         withheld.appendChild(summary);
-                        withheld.appendChild(body);
+                        withheld.appendChild(withheldText);
                         wrapper.appendChild(withheld);
                     }
 

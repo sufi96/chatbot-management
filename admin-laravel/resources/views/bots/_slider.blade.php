@@ -1,7 +1,7 @@
 {{-- A labelled range input with its value shown beside the label.
 
      Expects: $name, $label, $min, $max, $step, $value.
-     Optional: $decimals (default 2), $hint (one short line), $ends ([left, right]
+     Optional: $decimals (default 2), $hint (shown behind an info tip), $ends ([left, right]
      words under the track), $offAt (a value read as "Off"), $unit (after the
      number). A saved value outside the range is shown at the nearest end. --}}
 @php
@@ -13,7 +13,7 @@
 @endphp
 <div class="slider-field">
     <label for="{{ $name }}" class="form-label slider-label">
-        <span>{{ $label }}</span>
+        <span>{{ $label }}@isset($hint) <x-info-tip :text="$hint" />@endisset</span>
         <output class="slider-value" for="{{ $name }}" data-slider-out="{{ $name }}">{{ $format($shown) }}</output>
     </label>
     <input type="range" class="form-range" name="{{ $name }}" id="{{ $name }}"
@@ -23,9 +23,6 @@
            @isset($unit) data-unit="{{ $unit }}" @endisset>
     @isset($ends)
         <div class="slider-ends"><span>{{ $ends[0] }}</span><span>{{ $ends[1] }}</span></div>
-    @endisset
-    @isset($hint)
-        <div class="form-text">{{ $hint }}</div>
     @endisset
 </div>
 

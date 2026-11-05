@@ -99,16 +99,15 @@
                 </span>
             </div>
         </div>
-        <div class="form-text mb-3" id="providerHint">
-            One saved endpoint, shared by every bot pointing at it. Edit it once when the
-            machine or the key changes.
-        </div>
+        {{-- Empty until a provider is saved or deleted; then it says how that went. --}}
+        <div class="form-text help-keep mb-3" id="providerHint" aria-live="polite"></div>
 
         <div class="mb-3">
             <div class="d-flex align-items-center justify-content-between mb-1">
-                <label for="model_name" class="form-label mb-0">
+                <span><label for="model_name" class="form-label mb-0">
                     Model <span style="color: var(--danger);">*</span>
                 </label>
+                <x-info-tip text="Fetch models queries the base URL and confirms the endpoint answers. A provider is one saved endpoint, shared by every bot pointing at it: edit it once when the machine or the key changes." /></span>
                 <span id="fetchModelsBadge" style="font-size: 0.6875rem;"></span>
             </div>
             <div class="input-group">
@@ -130,7 +129,6 @@
                     <span id="textFetch">Fetch models</span>
                 </button>
             </div>
-            <div class="form-text">Queries the base URL and confirms the endpoint answers.</div>
         </div>
 
     </div>
@@ -595,7 +593,7 @@
             bootstrap.Modal.getOrCreateInstance(document.getElementById('providerModal')).hide();
 
             var hint = document.getElementById('providerHint');
-            hint.className = 'form-text mb-3 text-success';
+            hint.className = 'form-text help-keep mb-3 text-success';
             hint.textContent = payload.data.message;
         })
         .catch(function(error) {
@@ -675,7 +673,7 @@
         })
         .then(function(payload) {
             if (!payload.ok) {
-                hint.className = 'form-text mb-3 text-danger';
+                hint.className = 'form-text help-keep mb-3 text-danger';
                 hint.textContent = payload.data.message || 'Could not delete that provider.';
                 return;
             }
@@ -683,7 +681,7 @@
             var group = option.parentNode;
             option.remove();
             if (group.tagName === 'OPTGROUP' && !group.children.length) { group.remove(); }
-            hint.className = 'form-text mb-3 text-success';
+            hint.className = 'form-text help-keep mb-3 text-success';
             hint.textContent = payload.data.message;
 
             var select = document.getElementById('provider_id');
@@ -697,7 +695,7 @@
             onProviderChange();
         })
         .catch(function(error) {
-            hint.className = 'form-text mb-3 text-danger';
+            hint.className = 'form-text help-keep mb-3 text-danger';
             hint.textContent = 'Could not delete: ' + error.message;
         });
     }

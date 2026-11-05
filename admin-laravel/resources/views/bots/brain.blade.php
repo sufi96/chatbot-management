@@ -61,11 +61,11 @@
                             <button type="button" onclick="setPromptPreset('support')" class="btn btn-sm btn-outline-secondary">Support</button>
                             <button type="button" onclick="setPromptPreset('sales')" class="btn btn-sm btn-outline-secondary">Sales</button>
                             <button type="button" onclick="setPromptPreset('technical')" class="btn btn-sm btn-outline-secondary">Technical</button>
+                            <x-info-tip text="Sent ahead of every conversation. Retrieved material is appended to it automatically." label="About the system prompt" />
                         </div>
 
                         <label for="system_prompt" class="visually-hidden">System prompt</label>
                         <textarea name="system_prompt" id="system_prompt" rows="8" class="form-control font-monospace">{{ old('system_prompt', $bot->system_prompt) }}</textarea>
-                        <div class="form-text">Sent ahead of every conversation. Retrieved material is appended to it automatically.</div>
                     </div>
                     </div>
                 </div>
@@ -90,15 +90,16 @@
                             <input class="form-check-input" type="checkbox" role="switch" name="voice_output" value="1"
                                    id="voice_output" {{ old('voice_output', $bot->voice_output) ? 'checked' : '' }}>
                             <label class="form-check-label" for="voice_output">Read answers aloud</label>
+                            <x-info-tip text="A speaker on every answer, and a voice menu in the chat header where visitors pick English or Malay, female or male." />
                         </div>
-                        <div class="form-text mb-2">A speaker on every answer, and a voice menu in the chat header where visitors pick English or Malay, female or male.</div>
 
                         <div class="form-check form-switch d-flex align-items-center gap-2 mb-1 ms-4">
                             <input class="form-check-input" type="checkbox" role="switch" name="voice_autoplay" value="1"
                                    id="voice_autoplay" {{ old('voice_autoplay', $bot->voice_autoplay) ? 'checked' : '' }}>
                             <label class="form-check-label" for="voice_autoplay">Start with every answer read as it arrives</label>
+                            <x-info-tip text="A visitor can turn it off in the voice menu. Browsers allow sound only after the visitor has clicked, and sending a message counts." />
                         </div>
-                        <div class="form-text mb-3 ms-4">A visitor can turn it off in the voice menu. Browsers allow sound only after the visitor has clicked, which sending a message is.</div>
+                        <div class="mb-3"></div>
 
                         @php($voiceGender = old('voice_gender', $bot->voice_gender ?: 'female'))
                         @php($voiceLanguage = old('voice_language', $bot->voice_language ?: 'auto'))
@@ -122,6 +123,10 @@
 
                         <div class="mb-3">
                             <label for="voice_engine" class="form-label">Speaks with</label>
+                            <x-info-tip text="The speech server and Azure, and which voice each of the four is, are set for the whole install by a super admin under Voice in admin settings. This bot only chooses which of them speaks." />
+                            @if(auth()->user()->isSuperAdmin())
+                                <a href="{{ route('admin.settings', 'voice') }}" class="ms-2" style="font-size: 0.75rem;">Voice settings</a>
+                            @endif
                             <select name="voice_engine" id="voice_engine" class="form-select form-select-sm"
                                     data-install-engine="{{ $speechEngine ?: 'browser' }}">
                                 @foreach($voiceEngines as $value => $label)
@@ -155,21 +160,8 @@
                             <input class="form-check-input" type="checkbox" role="switch" name="voice_input" value="1"
                                    id="voice_input" {{ old('voice_input', $bot->voice_input) ? 'checked' : '' }}>
                             <label class="form-check-label" for="voice_input">Let visitors speak their questions</label>
-                        </div>
-                        <div class="form-text">
-                            A microphone beside the message box. What is heard is sent as if it were typed, through the same checks.
-                            {{ $listenEngine === 'server' ? 'Heard by the transcription server.' : "Heard by the visitor's browser; best in Chrome and Edge." }}
-                        </div>
-
-                        <div class="form-text mt-3">
-                            <i class="bi bi-info-circle"></i>
-                            The speech server and Azure, and which voice each of the four is, are set for the whole install
-                            @if(auth()->user()->isSuperAdmin())
-                                under <a href="{{ route('admin.settings', 'voice') }}">Voice in admin settings</a>.
-                            @else
-                                by a super admin in admin settings.
-                            @endif
-                            This bot only chooses which of them speaks.
+                            @php($voiceInputTip = 'A microphone beside the message box. What is heard is sent as if it were typed, through the same checks. ' . ($listenEngine === 'server' ? 'Heard by the transcription server.' : "Heard by the visitor's browser; best in Chrome and Edge."))
+                            <x-info-tip :text="$voiceInputTip" />
                         </div>
                     </div>
                     </div>
@@ -198,7 +190,7 @@
                         @php($thinking = old('thinking_level', $bot->thinking_level ?: 'off'))
                         @php($thinkingHints = ['off' => 'Answers straight away. Fastest.', 'low' => 'Thinks briefly first.', 'medium' => 'Thinks through harder questions.', 'high' => 'Thinks longest. Slowest, most careful.'])
                         <div class="mb-3">
-                            <div class="form-label" id="thinkingLabel">Thinking level</div>
+                            <div class="form-label" id="thinkingLabel">Thinking level <x-info-tip text="Thinking shows folded above each answer. Some providers treat Low, Medium and High alike." /></div>
                             <div class="segmented" role="radiogroup" aria-labelledby="thinkingLabel">
                                     <input type="radio" class="visually-hidden" name="thinking_level" id="thinking_off" value="off"
                                            data-hint="Answers straight away. Fastest." @checked($thinking === 'off')>
@@ -213,8 +205,7 @@
                                            data-hint="Thinks longest. Slowest, most careful." @checked($thinking === 'high')>
                                     <label for="thinking_high" class="segmented-opt"><i class="bi bi-stars"></i> High</label>
                             </div>
-                            <div class="form-text" id="thinkingHint">{{ $thinkingHints[$thinking] ?? $thinkingHints['off'] }}</div>
-                            <div class="form-text text-faint">Thinking shows folded above each answer. Some providers treat Low, Medium and High alike.</div>
+                            <div class="form-text help-keep" id="thinkingHint">{{ $thinkingHints[$thinking] ?? $thinkingHints['off'] }}</div>
                         </div>
 
                         <div class="row g-3 pt-1 mt-2" style="border-top: 1px solid var(--border);">
@@ -229,11 +220,10 @@
                                 ])
                             </div>
                             <div class="col-12 col-sm-6">
-                                <label for="max_tokens" class="form-label slider-label"><span>Max tokens</span></label>
+                                <label for="max_tokens" class="form-label slider-label"><span>Max tokens</span></label><x-info-tip text="Ceiling on one reply." />
                                 <input type="number" step="64" min="64" max="8192" name="max_tokens" id="max_tokens"
                                        class="form-control form-control-sm font-monospace" style="max-width: 140px;"
                                        value="{{ old('max_tokens', $bot->max_tokens ?? 1024) }}">
-                                <div class="form-text">Ceiling on one reply.</div>
                             </div>
                             <div class="col-12 col-sm-6">
                                 @include('bots._slider', [
@@ -247,11 +237,10 @@
                                 <label for="top_k_sampling" class="form-label slider-label">
                                     <span>Top k</span>
                                     <span class="text-faint" style="font-size: 0.75rem;">optional</span>
-                                </label>
+                                </label><x-info-tip text="Blank leaves it to the model." />
                                 <input type="number" min="1" max="200" name="top_k_sampling" id="top_k_sampling"
                                        class="form-control form-control-sm font-monospace" style="max-width: 140px;"
                                        value="{{ old('top_k_sampling', $bot->top_k_sampling) }}" placeholder="Auto">
-                                <div class="form-text">Blank leaves it to the model.</div>
                             </div>
                             <div class="col-12 col-sm-6">
                                 @include('bots._slider', [

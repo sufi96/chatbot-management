@@ -326,6 +326,72 @@
             transform: translateY(0) scale(1);
         }
 
+        /* The welcome screen: in place of the messages and the input bar
+           until the visitor presses start. */
+        .welcome-screen {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            font-size: 13.5px;
+            line-height: 1.5;
+            color: #18181b;
+        }
+        .welcome-screen[hidden] { display: none; }
+        .welcome-on .chat-messages, .welcome-on .chat-footer { display: none; }
+        .welcome-image { max-width: 100%; border-radius: 10px; display: block; }
+        .welcome-text p { margin: 0 0 6px; }
+        .welcome-notice { border: 1px solid #e4e4e7; background: #fafafa; border-radius: 10px; padding: 10px 12px; }
+        .welcome-agree { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; font-weight: 500; cursor: pointer; }
+        .welcome-agree input { margin-top: 3px; accent-color: var(--primary-color); }
+        .welcome-field label { display: block; font-weight: 600; font-size: 12.5px; margin-bottom: 4px; }
+        .welcome-field .welcome-required { color: #dc2626; }
+        .welcome-field input, .welcome-field textarea, .welcome-field select {
+            width: 100%; box-sizing: border-box; font: inherit; font-size: 13.5px; color: #18181b;
+            border: 1px solid #d4d4d8; border-radius: 8px; padding: 8px 10px; background: #fff;
+        }
+        .welcome-field textarea { min-height: 70px; resize: vertical; }
+        .welcome-field input:focus, .welcome-field textarea:focus, .welcome-field select:focus {
+            outline: none; border-color: var(--primary-color); box-shadow: 0 0 0 3px rgba(0,0,0,0.06);
+        }
+        .welcome-field.has-error input, .welcome-field.has-error textarea, .welcome-field.has-error select { border-color: #dc2626; }
+        .welcome-error { color: #dc2626; font-size: 12px; margin-top: 3px; }
+        .welcome-nav { display: flex; gap: 8px; align-items: center; margin-top: auto; padding-top: 4px; }
+        .welcome-dots { display: flex; gap: 5px; margin-right: auto; }
+        .welcome-dot { width: 7px; height: 7px; border-radius: 50%; background: #d4d4d8; }
+        .welcome-dot.is-current { background: var(--primary-color); }
+        .welcome-btn {
+            border: 0; border-radius: 8px; padding: 9px 16px; font: inherit; font-weight: 600; cursor: pointer;
+            background: var(--primary-color); color: #fff;
+        }
+        .welcome-btn.is-secondary { background: #f4f4f5; color: #18181b; }
+        .welcome-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+        .welcome-btn.is-wide { flex: 1; }
+
+        /* A character standing beside the open chat, on the side facing the
+           page. Decoration only: it never takes a click. */
+        .chat-character {
+            position: absolute;
+            bottom: 76px;
+            right: 392px;
+            height: min(570px, calc(100vh - 110px));
+            width: auto;
+            max-width: 40vw;
+            object-fit: contain;
+            object-position: bottom;
+            pointer-events: none;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+        .chat-character[hidden] { display: none; }
+        .position-bottom-left .chat-character { right: auto; left: 392px; }
+        .widget-open .chat-character { opacity: 1; transform: translateY(0); }
+        .widget-wrapper.expanded .chat-character, .is-offline .chat-character { display: none; }
+        @media (max-width: 767.98px) { .chat-character { display: none; } }
+
         /* Expanded reading mode. The panel is pinned to its corner, so
            growing it extends away from that corner: left and up on the
            default bottom-right placement, right and up on bottom-left.
@@ -1556,6 +1622,7 @@
 
     wrapper.innerHTML = `
         <div class="chat-backdrop" id="chat-backdrop"></div>
+        <img class="chat-character" id="chat-character" alt="" aria-hidden="true" hidden>
         <div class="chat-panel" id="chat-panel">
             <div class="chat-header">
                 <div class="header-info">
@@ -1610,6 +1677,8 @@
                 </div>
                 <div class="chat-disclaimer">AI can make mistakes. Please verify important information.</div>
             </div>
+
+            <div class="welcome-screen" id="welcome-screen" hidden></div>
 
             <div class="chat-footer">
                 <label class="voice-tick" title="Hear the bot read its answers">
@@ -1702,6 +1771,8 @@
     var attachBtn = shadowRoot.getElementById("attach-btn");
     var attachInput = shadowRoot.getElementById("attach-input");
     var attachTray = shadowRoot.getElementById("attach-tray");
+    var welcomeScreen = shadowRoot.getElementById("welcome-screen");
+    var chatCharacter = shadowRoot.getElementById("chat-character");
 
     function updateColors(hex) {
         if (!hex) return;
@@ -2465,6 +2536,204 @@
         }
     }
 
+    // --- welcome screen ---------------------------------------------------------
+    // Shown before a chat starts when the bot has one. The rules are in
+    // welcome.js; this draws them. Answers live in this tab's sessionStorage,
+    // keyed by the chat session, so a refresh keeps them and a new chat or a
+    // closed tab asks again.
+    var welcomeKit = (typeof window !== "undefined" && window.__ChatbotWelcome) || null;
+    var welcome = loadWelcome();
+
+    function loadWelcome() {
+        var empty = { values: {}, agreed: {}, started: false, sent: false, page: 0 };
+        if (!welcomeKit) { return empty; }
+        try {
+            var saved = JSON.parse(sessionStorage.getItem(welcomeKit.storageKey(botId, sessionId)) || "null");
+            return saved && typeof saved === "object" ? Object.assign(empty, saved) : empty;
+        } catch (e) { return empty; }
+    }
+
+    function saveWelcome() {
+        if (!welcomeKit) { return; }
+        try { sessionStorage.setItem(welcomeKit.storageKey(botId, sessionId), JSON.stringify(welcome)); } catch (e) { /* private mode */ }
+    }
+
+    function welcomeBlocks() {
+        var w = botConfig.welcome;
+        return welcomeKit && w && w.enabled && w.blocks && w.blocks.length ? w.blocks : null;
+    }
+
+    function greetingText() {
+        return welcomeKit ? welcomeKit.fillGreeting(botConfig.greeting, welcome.values) : botConfig.greeting;
+    }
+
+    function startOrWelcome() {
+        if (welcomeBlocks() && !welcome.started) {
+            showWelcome();
+        } else {
+            wrapper.classList.remove("welcome-on");
+            welcomeScreen.hidden = true;
+            appendMessage("bot", greetingText());
+        }
+    }
+
+    /** The visitor's answers, once, with the first message after start. */
+    function takeVisitorDetails() {
+        var blocks = welcomeBlocks();
+        if (!blocks || !welcome.started || welcome.sent) { return undefined; }
+        welcome.sent = true;
+        saveWelcome();
+        return welcomeKit.details(blocks, welcome.values, welcome.agreed);
+    }
+
+    function showWelcome() {
+        wrapper.classList.add("welcome-on");
+        welcomeScreen.hidden = false;
+        drawWelcome();
+    }
+
+    function welcomeEl(tag, className, text) {
+        var node = document.createElement(tag);
+        if (className) { node.className = className; }
+        if (text != null) { node.textContent = text; }
+        return node;
+    }
+
+    function drawWelcome() {
+        var blocks = welcomeBlocks();
+        var layout = botConfig.welcome.layout;
+        var pages = welcomeKit.pages(blocks, layout);
+        if (!pages.length) { welcome.started = true; saveWelcome(); startOrWelcome(); return; }
+        var pageIndex = Math.min(Math.max(0, welcome.page || 0), pages.length - 1);
+        var page = pages[pageIndex];
+        var last = pageIndex === pages.length - 1;
+        var touched = {};
+
+        welcomeScreen.innerHTML = "";
+        var next;
+
+        function refresh() {
+            next.disabled = !welcomeKit.pageReady(page, blocks, welcome.values, welcome.agreed);
+        }
+
+        page.forEach(function (block) {
+            var index = blocks.indexOf(block);
+            if (block.type === "image") {
+                if (!/^https?:\/\//i.test(block.url || "")) { return; }
+                var img = welcomeEl("img", "welcome-image");
+                img.src = block.url;
+                img.alt = block.alt || "";
+                welcomeScreen.appendChild(img);
+            } else if (block.type === "text") {
+                var text = welcomeEl("div", "welcome-text");
+                if (markdown) { text.innerHTML = markdown.render(block.text || ""); } else { text.textContent = block.text || ""; }
+                welcomeScreen.appendChild(text);
+            } else if (block.type === "notice") {
+                var notice = welcomeEl("div", "welcome-notice");
+                var body = welcomeEl("div");
+                if (markdown) { body.innerHTML = markdown.render(block.text || ""); } else { body.textContent = block.text || ""; }
+                notice.appendChild(body);
+                if (block.must_agree) {
+                    var agree = welcomeEl("label", "welcome-agree");
+                    var box = document.createElement("input");
+                    box.type = "checkbox";
+                    box.checked = !!welcome.agreed[index];
+                    box.addEventListener("change", function () {
+                        if (box.checked) { welcome.agreed[index] = new Date().toISOString(); } else { delete welcome.agreed[index]; }
+                        saveWelcome();
+                        refresh();
+                    });
+                    agree.appendChild(box);
+                    agree.appendChild(welcomeEl("span", "", block.agree_label || "I have read and agree"));
+                    notice.appendChild(agree);
+                }
+                welcomeScreen.appendChild(notice);
+            } else if (block.type === "field") {
+                var wrap = welcomeEl("div", "welcome-field");
+                var id = "welcome-field-" + block.key;
+                var label = welcomeEl("label", "", block.label || "");
+                label.setAttribute("for", id);
+                if (block.required) { var star = welcomeEl("span", "welcome-required", " *"); star.setAttribute("aria-hidden", "true"); label.appendChild(star); }
+                var control;
+                if (block.input === "choice") {
+                    control = document.createElement("select");
+                    var blank = welcomeEl("option", "", block.placeholder || "Choose…");
+                    blank.value = "";
+                    control.appendChild(blank);
+                    (block.options || []).forEach(function (option) {
+                        var o = welcomeEl("option", "", option);
+                        o.value = option;
+                        control.appendChild(o);
+                    });
+                } else if (block.input === "long_text") {
+                    control = document.createElement("textarea");
+                } else {
+                    control = document.createElement("input");
+                    control.type = { number: "text", email: "email", phone: "tel", date: "date" }[block.input] || "text";
+                    if (block.input === "number") { control.inputMode = "numeric"; }
+                }
+                control.id = id;
+                control.maxLength = welcomeKit.VALUE_CHARS;
+                if (block.placeholder && control.tagName !== "SELECT") { control.placeholder = block.placeholder; }
+                if (block.required) { control.setAttribute("aria-required", "true"); }
+                control.value = welcome.values[block.key] || "";
+                var error = welcomeEl("div", "welcome-error");
+                error.id = id + "-error";
+                error.setAttribute("aria-live", "polite");
+                control.setAttribute("aria-describedby", error.id);
+
+                function showError() {
+                    var problem = touched[block.key] ? welcomeKit.fieldError(block, control.value) : null;
+                    error.textContent = problem || "";
+                    wrap.classList.toggle("has-error", !!problem);
+                    control.setAttribute("aria-invalid", problem ? "true" : "false");
+                }
+                control.addEventListener("input", function () {
+                    welcome.values[block.key] = control.value;
+                    saveWelcome();
+                    if (touched[block.key]) { showError(); }
+                    refresh();
+                });
+                control.addEventListener("change", function () { welcome.values[block.key] = control.value; saveWelcome(); refresh(); });
+                control.addEventListener("blur", function () { touched[block.key] = true; showError(); });
+
+                wrap.appendChild(label);
+                wrap.appendChild(control);
+                wrap.appendChild(error);
+                welcomeScreen.appendChild(wrap);
+            }
+        });
+
+        var nav = welcomeEl("div", "welcome-nav");
+        if (pages.length > 1) {
+            var dots = welcomeEl("div", "welcome-dots");
+            dots.setAttribute("aria-label", "Step " + (pageIndex + 1) + " of " + pages.length);
+            pages.forEach(function (_, i) { dots.appendChild(welcomeEl("span", "welcome-dot" + (i === pageIndex ? " is-current" : ""))); });
+            nav.appendChild(dots);
+        }
+        if (pageIndex > 0) {
+            var back = welcomeEl("button", "welcome-btn is-secondary", "Back");
+            back.type = "button";
+            back.addEventListener("click", function () { welcome.page = pageIndex - 1; saveWelcome(); drawWelcome(); });
+            nav.appendChild(back);
+        }
+        next = welcomeEl("button", "welcome-btn" + (pages.length > 1 ? "" : " is-wide"),
+            last ? (botConfig.welcome.start_label || "Start chat") : "Continue");
+        next.type = "button";
+        next.addEventListener("click", function () {
+            if (!welcomeKit.pageReady(page, blocks, welcome.values, welcome.agreed)) { return; }
+            if (!last) { welcome.page = pageIndex + 1; saveWelcome(); drawWelcome(); return; }
+            welcome.started = true;
+            saveWelcome();
+            startOrWelcome();
+            setTimeout(function () { chatInput.focus(); }, 50);
+        });
+        nav.appendChild(next);
+        welcomeScreen.appendChild(nav);
+        refresh();
+        welcomeScreen.scrollTop = 0;
+    }
+
     // Load Bot Configuration from Server
     function loadConfig() {
         fetch(apiHost + "/api/v1/bot/" + encodeURIComponent(botId) + "/config")
@@ -2611,8 +2880,15 @@
                     wrapper.classList.add("position-bottom-left");
                 }
 
-                // Show greeting
-                appendMessage("bot", botConfig.greeting);
+                botConfig.welcome = data.welcome || null;
+                if (data.widget_character_url && /^https?:\/\//i.test(data.widget_character_url)) {
+                    chatCharacter.src = data.widget_character_url;
+                    chatCharacter.hidden = false;
+                }
+
+                // The welcome screen first, when the bot has one and this
+                // chat has not started; otherwise the greeting.
+                startOrWelcome();
             })
             .catch(function (err) {
                 console.warn("[ChatbotWidget] Could not load remote bot config, using defaults:", err);
@@ -2697,7 +2973,9 @@
         while (chatMessages.firstChild && chatMessages.firstChild !== typingIndicator) {
             chatMessages.removeChild(chatMessages.firstChild);
         }
-        appendMessage("bot", botConfig.greeting);
+        // A new chat asks again: the answers belonged to the old session.
+        welcome = loadWelcome();
+        startOrWelcome();
         closeClearConfirm();
     });
 
@@ -2969,7 +3247,8 @@
                 history: messageHistory.slice(-10),
                 trace_token: traceToken,
                 console_token: consoleToken,
-                attachments: sending.map(function (f) { return f.id; })
+                attachments: sending.map(function (f) { return f.id; }),
+                visitor_details: takeVisitorDetails()
             })
         })
         .then(function (response) {

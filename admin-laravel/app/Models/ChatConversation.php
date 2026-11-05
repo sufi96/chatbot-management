@@ -21,6 +21,12 @@ class ChatConversation extends Model
         'origin',
     ];
 
+    /** What the visitor gave on the welcome screen; the engine writes it. */
+    protected function casts(): array
+    {
+        return ['visitor_details' => 'array'];
+    }
+
     public function bot(): BelongsTo
     {
         return $this->belongsTo(BotProfile::class, 'bot_id');

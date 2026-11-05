@@ -68,6 +68,14 @@ class BotProfile(Base):
     widget_background_image_url = Column(String(500), nullable=True)
     widget_background_image_opacity = Column(Integer, default=100)
     widget_position = Column(String(20), default="bottom-right")  # 'bottom-right' or 'bottom-left'
+    # A full-height picture standing beside the open chat, facing the page.
+    widget_character_url = Column(String(500), nullable=True)
+    # The welcome screen shown before a chat starts. Blocks are cleaned by the
+    # portal (App\Support\WelcomeBlocks); the widget draws them.
+    welcome_enabled = Column(Boolean, default=False)
+    welcome_layout = Column(String(10), default="single")  # 'single' or 'pages'
+    welcome_start_label = Column(String(60), nullable=True)
+    welcome_blocks = Column(JSON, nullable=True)
     launcher_icon_url = Column(String(500), nullable=True)
     launcher_shape = Column(String(30), default="circle")
     launcher_size = Column(Integer, default=60)
@@ -199,6 +207,9 @@ class ChatConversation(Base):
     # Set when the bot's request_human tool asked staff to follow up.
     handover_requested_at = Column(DateTime, nullable=True)
     handover_reason = Column(String(500), nullable=True)
+    # What the visitor gave on the welcome screen: {"values": {key: value},
+    # "agreed": {notice index: iso time}}. See visitor.py.
+    visitor_details = Column(JSON, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 

@@ -71,6 +71,20 @@ async def get_bot_public_config(bot_id: str, db: AsyncSession = Depends(get_db))
         # engine answers. See speech.py.
         "voice": voice_config(bot, settings),
         "files": files_config(bot),
+        "welcome": welcome_config(bot),
+        "widget_character_url": bot.widget_character_url or "",
+    }
+
+
+def welcome_config(bot) -> dict:
+    """The screen shown before a chat starts. A switched-off one sends no
+    blocks, so nothing is sent for nothing."""
+    enabled = bool(bot.welcome_enabled) and bool(bot.welcome_blocks)
+    return {
+        "enabled": enabled,
+        "layout": bot.welcome_layout if bot.welcome_layout in ("single", "pages") else "single",
+        "start_label": (bot.welcome_start_label or "").strip() or "Start chat",
+        "blocks": list(bot.welcome_blocks or []) if enabled else [],
     }
 
 

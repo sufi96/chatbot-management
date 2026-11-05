@@ -79,6 +79,13 @@ class BotProfile extends Model
         'widget_background_image_url',
         'widget_background_image_opacity',
         'widget_position',
+        // The welcome screen before a chat, and the picture beside it.
+        // Blocks are cleaned by App\Support\WelcomeBlocks before they get here.
+        'welcome_enabled',
+        'welcome_layout',
+        'welcome_start_label',
+        'welcome_blocks',
+        'widget_character_url',
         'launcher_icon_url',
         'launcher_shape',
         'launcher_size',
@@ -164,6 +171,8 @@ class BotProfile extends Model
             'combine_sources' => 'boolean',
             'guard_enabled' => 'boolean',
             'guard_custom_enabled' => 'boolean',
+            'welcome_enabled' => 'boolean',
+            'welcome_blocks' => 'array',
             'guard_exemptions' => 'array',
             'db_max_rows' => 'integer',
             'db_query_timeout' => 'integer',

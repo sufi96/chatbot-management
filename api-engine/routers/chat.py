@@ -350,6 +350,28 @@ async def chat_stream(
         # The bot's own input rules, beside the admin guardrail that every bot
         # has. Empty while the bot's add-on is off. See guard.py.
         rules_in = guard.input_rules(bot)
+        # With output rules, nothing of an answer is sent until it has been
+        # checked; it goes out whole, or the output refusal goes in its place.
+        rules_out = guard.output_rules(bot)
+        holding = bool(rules_out)
+        # The visitor's own details, fine to repeat to them. Filled in by the
+        # welcome screen; empty until a bot has one.
+        visitor_note = ""
+
+        async def held_verdict(answer: str):
+            """Whether a held answer may go out: (replaced, verdict). The admin
+            categories and the bot's output rules are checked together, since
+            the answer is being held anyway; the admin layer names the flag
+            when both fire."""
+            exchange = guard.exchange(req.message, answer)
+            admin_verdict, own = await asyncio.gather(
+                guard.check(bot, exchange, engine_settings),
+                guard.check_bot_rules(bot, exchange, rules_out, "output", visitor_note=visitor_note))
+            if not admin_verdict.safe:
+                return True, admin_verdict
+            if not own.safe:
+                return True, replace(own, model=admin_verdict.model)
+            return False, admin_verdict
 
         # The turns before this one, from the engine's own records unless the
         # install chose the browser's copy. See history.py.
@@ -418,16 +440,21 @@ async def chat_stream(
                 cached = None
 
             if cached:
-                if cached.citations:
+                # Kept before the rules changed, perhaps, so held like any answer.
+                replaced, held = (await held_verdict(cached.answer)) if holding else (False, guard.Verdict())
+                said = guard.output_refusal_for(bot) if replaced else cached.answer
+                if cached.citations and not replaced:
                     payload = {"type": "sources", "kind": cached.source_kind,
                                "sources": cached.citations}
                     yield f"data: {json.dumps(payload)}\n\n"
                 yield status("writing")
-                yield f"data: {json.dumps({'content': cached.answer})}\n\n"
+                yield f"data: {json.dumps({'content': said})}\n\n"
                 yield f"data: {json.dumps({'meta': {'model': 'answer cache'}})}\n\n"
                 waited = elapsed_ms()
                 await save_assistant_message(
-                    conv_id, content=cached.answer, cache_hit=True,
+                    conv_id, content=said, cache_hit=True,
+                    withheld_content=cached.answer if replaced else None,
+                    guard_flag=(held.category or "unsafe") if replaced else None,
                     source_kind=cached.source_kind,
                     citations=json.dumps(cached.citations) if cached.citations else None,
                     model_trace=roles.model_trace(None, {"intent": decision.model,
@@ -532,6 +559,10 @@ async def chat_stream(
         if file_rules.visuals:
             final_prompt += VISUALS_PROMPT
 
+        # Prevent before checking: the model is told what it must never say,
+        # so a source that returns matching rows is not repeated.
+        final_prompt += guard.never_say_block(rules_out)
+
         # A reference nobody else knows, so a model reciting its instructions
         # is caught by the reference appearing. See leak.py.
         canary = leak.new_canary() if leak.enabled(engine_settings) else ""
@@ -620,10 +651,13 @@ async def chat_stream(
         saved = False
         first_token_ms = None
         leaked = False
+        # What a held answer sends: the answer itself, or the output refusal.
+        held_text = None
+        held_pieces = []
 
         async def finish():
             """Check the answer if the bot asks for it, then write it down."""
-            nonlocal saved
+            nonlocal saved, held_text, first_token_ms
             # Taken before the checks run: the visitor already had the whole
             # reply by then.
             response_ms = elapsed_ms()
@@ -644,8 +678,15 @@ async def chat_stream(
 
             # After the stream, not before: holding every answer back for a
             # check would make every bot feel broken. What was sent cannot be
-            # unsent, so these flag it for the operator.
+            # unsent, so these flag it for the operator. A bot with output
+            # rules holds its answer instead, and a breach is replaced.
+            replaced = False
+
             async def output_guard():
+                nonlocal replaced
+                if holding:
+                    replaced, verdict = await held_verdict(full_text)
+                    return verdict
                 return await guard.check(bot, guard.exchange(req.message, full_text), engine_settings)
 
             async def grounding_check():
@@ -667,9 +708,15 @@ async def chat_stream(
             if not flag and canary and leak.copies_prompt(full_text, bot.system_prompt or ""):
                 flag = leak.FLAG
 
+            if holding:
+                held_text = guard.output_refusal_for(bot) if replaced else full_text
+                # The visitor sees nothing until now.
+                first_token_ms = elapsed_ms()
+
             await save_assistant_message(
                 conv_id,
-                content=full_text,
+                content=held_text if replaced else full_text,
+                withheld_content=full_text if replaced else None,
                 reasoning=transcript.thinking,
                 tokens_used=transcript.tokens,
                 tokens_in=transcript.tokens_in,
@@ -801,6 +848,10 @@ async def chat_stream(
 
                 for piece in outgoing.get("batch") or [outgoing]:
                     transcript.observe(piece)
+                    if holding:
+                        # Kept back until the whole answer has been checked.
+                        held_pieces.append(piece)
+                        continue
                     # Thinking counts: the widget shows it as it arrives.
                     if first_token_ms is None and (piece.get("content") or piece.get("reasoning")):
                         first_token_ms = elapsed_ms()
@@ -811,9 +862,20 @@ async def chat_stream(
                 for piece, key in ((answer_watch.flush(), "content"), (thinking_watch.flush(), "reasoning")):
                     if piece:
                         transcript.observe({key: piece})
-                        yield f"data: {json.dumps({key: piece})}\n\n"
+                        if not holding:
+                            yield f"data: {json.dumps({key: piece})}\n\n"
 
             await finish()
+            if holding and not leaked:
+                # The checked answer, or the refusal, in one piece; then
+                # whatever else the model sent, such as its meta. Thinking is
+                # never sent for a held answer: it may say what the answer
+                # must not.
+                if held_text:
+                    yield f"data: {json.dumps({'content': held_text})}\n\n"
+                for piece in held_pieces:
+                    if not (piece.get("content") or piece.get("reasoning")):
+                        yield f"data: {json.dumps(piece)}\n\n"
             async for event in files_out():
                 yield event
             yield "data: [DONE]\n\n"

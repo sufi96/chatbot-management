@@ -143,11 +143,19 @@ class BotProfile(Base):
     file_settings = Column(JSON, nullable=True)
     # Whether each question is read with the conversation before it. See intent.py.
     intent_enabled = Column(Boolean, default=True)
-    # Whether what comes in and what goes out is checked. See guard.py.
+    # No longer read: the admin guardrail runs on every bot. Kept until a
+    # later clean-up drops the column. See guard.py.
     guard_enabled = Column(Boolean, default=False)
     guard_refusal = Column(Text, nullable=True)
-    # Topics this bot also refuses, on top of the platform's. One per line.
+    # The bot's own guardrail, the add-on beside the admin one. guard_topics
+    # are its input rules, guard_output_rules what it must never say, one per
+    # line. Read only while guard_custom_enabled is on.
     guard_topics = Column(Text, nullable=True)
+    guard_custom_enabled = Column(Boolean, default=False)
+    guard_output_rules = Column(Text, nullable=True)
+    guard_output_refusal = Column(Text, nullable=True)
+    # Admin categories a super admin let this bot skip: {key: {by, by_name, at}}.
+    guard_exemptions = Column(JSON, nullable=True)
 
     # Generation settings, passed through to the model endpoint.
     top_p = Column(Float, default=1.0)
@@ -220,6 +228,8 @@ class ChatMessage(Base):
     # What the guard named: on the visitor's row when a message was refused,
     # on the assistant's row when an answer was flagged.
     guard_flag = Column(String(60), nullable=True)
+    # On an answer an output rule replaced: what the model actually said.
+    withheld_content = Column(Text, nullable=True)
     # On the assistant's row, for the analytics page: which source answered
     # (see sources.answer_kind), the citations the widget was sent as JSON, and
     # how long the visitor waited for the first token and for the whole reply.
@@ -571,7 +581,7 @@ SETTING_DEFAULTS = {
     "rerank_model_name": "",
     # What the guard blocks. guard.py holds the category keys; every one is on
     # by default, which is what the guard did before it had settings.
-    "guard_categories": "violence,illegal,sexual,self_harm,hate,personal_data,jailbreak,political,copyright",
+    "guard_categories": "violence,illegal,sexual,self_harm,hate,personal_data,jailbreak,political,copyright,profanity",
     "guard_topics": "",
     "guard_borderline": "allow",
     "guard_model_provider_id": "",

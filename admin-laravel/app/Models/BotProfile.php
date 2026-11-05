@@ -117,6 +117,11 @@ class BotProfile extends Model
         'guard_enabled',
         'guard_refusal',
         'guard_topics',
+        // A bot's own guardrail. guard_exemptions is set only by a super
+        // admin, explicitly, so it is not mass-assignable.
+        'guard_custom_enabled',
+        'guard_output_rules',
+        'guard_output_refusal',
         'top_p',
         'top_k_sampling',
         'presence_penalty',
@@ -158,6 +163,8 @@ class BotProfile extends Model
             'intent_enabled' => 'boolean',
             'combine_sources' => 'boolean',
             'guard_enabled' => 'boolean',
+            'guard_custom_enabled' => 'boolean',
+            'guard_exemptions' => 'array',
             'db_max_rows' => 'integer',
             'db_query_timeout' => 'integer',
             'retrieval_top_k' => 'integer',

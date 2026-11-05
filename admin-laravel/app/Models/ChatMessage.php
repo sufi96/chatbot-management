@@ -36,6 +36,8 @@ class ChatMessage extends Model
         'intent_query',
         // What the guard named, when it refused a message or flagged an answer.
         'guard_flag',
+        // The real answer an output rule replaced with the refusal.
+        'withheld_content',
         // On an answer, for the analytics page: which source answered, the
         // citations as JSON, and the visitor's wait. Null before tracking began.
         'source_kind',

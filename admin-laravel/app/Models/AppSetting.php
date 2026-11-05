@@ -85,7 +85,7 @@ class AppSetting extends Model
         'leak_guard' => 'on',
         // What the guard blocks. Every category on is what it did before it
         // had settings; api-engine/guard.py holds the keys.
-        'guard_categories' => 'violence,illegal,sexual,self_harm,hate,personal_data,jailbreak,political,copyright',
+        'guard_categories' => 'violence,illegal,sexual,self_harm,hate,personal_data,jailbreak,political,copyright,profanity',
         'guard_topics' => '',
         'guard_borderline' => 'allow',
         // Empty means the mark shipped with the console. Deliberately outside

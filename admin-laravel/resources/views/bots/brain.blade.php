@@ -280,31 +280,20 @@
                     <div class="collapse show" id="bcard-sources" data-card-collapse="sources">
                     <div class="p-3">
                         @php($combine = (bool) old('combine_sources', $bot->combine_sources))
-                        <div class="form-check mb-1">
-                            <input class="form-check-input" type="radio" name="combine_sources" value="1"
-                                   id="combine_sources_on" {{ $combine ? 'checked' : '' }}>
-                            <label class="form-check-label fw-semibold" for="combine_sources_on">Combined</label>
-                            <div class="form-text mt-0">
-                                The knowledge base and database are asked together and the answer draws on both,
-                                so "is my order still inside the return window?" gets the policy and the order.
-                                Web search is asked only when both have nothing. Every question runs a database
-                                query, and each source gets half the context budget.
+                        <div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
+                            <div class="segmented" role="radiogroup" aria-label="Answer sources">
+                                <input type="radio" class="visually-hidden" name="combine_sources" value="1"
+                                       id="combine_sources_on" {{ $combine ? 'checked' : '' }}>
+                                <label for="combine_sources_on" class="segmented-opt"><i class="bi bi-intersect"></i> Combined</label>
+                                <input type="radio" class="visually-hidden" name="combine_sources" value="0"
+                                       id="combine_sources_off" {{ $combine ? '' : 'checked' }}>
+                                <label for="combine_sources_off" class="segmented-opt"><i class="bi bi-sort-numeric-down"></i> Source order</label>
                             </div>
-                        </div>
-                        <div class="form-check mb-3">
-                            <input class="form-check-input" type="radio" name="combine_sources" value="0"
-                                   id="combine_sources_off" {{ $combine ? '' : 'checked' }}>
-                            <label class="form-check-label fw-semibold" for="combine_sources_off">Source order</label>
-                            <div class="form-text mt-0">
-                                Each question goes to the sources below in turn, and the first one with something
-                                to say answers it. Cheaper and faster, but a question needing two sources gets one.
-                            </div>
+                            <x-info-tip label="About answer sources" text="Combined: the knowledge base and database are asked together and the answer draws on both, so &quot;is my order still inside the return window?&quot; gets the policy and the order. Web search is asked only when both have nothing. Every question runs a database query, and each source gets half the context budget. Source order: each question goes to the sources in turn, and the first with something to say answers it. Cheaper and faster, but a question needing two sources gets one. A source that is switched off is passed over." />
                         </div>
 
-                        <p class="text-muted small mb-2" id="sourceOrderNote">
-                            A source that is switched off is passed over.
-                        </p>
-
+                        {{-- Shown only in Source order mode; still submitted either way, so switching back keeps it. --}}
+                        <div id="sourceOrderList" class="{{ $combine ? 'd-none' : '' }}">
                         <input type="hidden" name="source_order" id="source_order"
                                value="{{ old('source_order', $bot->source_order) }}">
 
@@ -334,6 +323,7 @@
                                 </li>
                             @endforeach
                         </ol>
+                        </div>
 
                         {{-- With the order rather than inside one source: it changes
                              what every source is asked. --}}
@@ -342,11 +332,7 @@
                                 <input class="form-check-input" type="checkbox" role="switch" name="intent_enabled" value="1"
                                        id="intent_enabled" {{ old('intent_enabled', $bot->intent_enabled) ? 'checked' : '' }}>
                                 <label class="form-check-label" for="intent_enabled">Understand follow-up questions</label>
-                            </div>
-                            <div class="form-text">
-                                Reads each question with the conversation before it, so "and the warranty?"
-                                is searched as the whole question, and small talk is answered without searching.
-                                It adds one model call to every question. Which model is set in admin settings.
+                                <x-info-tip text="Reads each question with the conversation before it, so &quot;and the warranty?&quot; is searched as the whole question, and small talk is answered without searching. Adds one model call to every question; which model is set in admin settings." />
                             </div>
                         </div>
 
@@ -355,11 +341,11 @@
                              inside one source's settings. --}}
                         <div class="mt-3 pt-3" style="border-top: 1px solid var(--border); max-width: 380px;">
                             <label for="retrieval_fallback" class="form-label">When no source has an answer</label>
+                            <x-info-tip text="A greeting is never treated as a question, so it is answered whatever this says." />
                             <select name="retrieval_fallback" id="retrieval_fallback" class="form-select">
                                 <option value="say_unknown" {{ old('retrieval_fallback', $bot->retrieval_fallback) === 'say_unknown' ? 'selected' : '' }}>Say the answer is not available</option>
                                 <option value="answer_anyway" {{ old('retrieval_fallback', $bot->retrieval_fallback) === 'answer_anyway' ? 'selected' : '' }}>Answer from general knowledge</option>
                             </select>
-                            <div class="form-text">A greeting is never treated as a question, so it is answered whatever this says.</div>
                         </div>
                     </div>
                     </div>
@@ -380,11 +366,9 @@
                             <input class="form-check-input" type="checkbox" role="switch" name="web_search_enabled" value="1"
                                    id="web_search_enabled" {{ old('web_search_enabled', $bot->web_search_enabled) ? 'checked' : '' }}>
                             <label class="form-check-label" for="web_search_enabled">Search the web</label>
+                            <x-info-tip text="Asked only when the knowledge base and database both had nothing when combined, or at its place in the source order otherwise." />
                         </div>
-                        <div class="form-text mb-3">
-                            Asked only when the knowledge base and database both had nothing when
-                            combined, or at its place in the source order otherwise.
-                        </div>
+                        <div class="mb-3"></div>
 
                         {{-- Which search, and on whose account. One-line php
                              directives only, for the reason given at the top. --}}
@@ -398,36 +382,27 @@
                              data-store-url="{{ route('web-search-keys.store') }}"
                              data-test-url="{{ route('web-search-keys.test') }}"
                              data-key-url="{{ url('/web-search-keys') }}">
-                            <div class="form-label" id="webSearchModeLabel">Search with</div>
-                            <div class="form-check mb-1">
-                                <input class="form-check-input" type="radio" name="web_search_mode" value="platform"
+                            @php($platformName = $platformUsable ? $platformSearch : 'DuckDuckGo')
+                            @php($searchTip = "Platform: {$platformName}, set by a super admin in admin settings, on the platform's account. DuckDuckGo: free and needs no key, but rate limited; a way to try the feature, not to rely on. Own key: Tavily returns page text, Brave returns snippets; billed to the workspace's account.")
+                            <div class="form-label" id="webSearchModeLabel">Search with
+                                <x-info-tip label="About search engines" :text="$searchTip" />
+                            </div>
+                            <div class="segmented" role="radiogroup" aria-label="Search with">
+                                <input type="radio" class="visually-hidden" name="web_search_mode" value="platform"
                                        id="web_search_mode_platform" @checked($searchMode === 'platform')>
-                                <label class="form-check-label" for="web_search_mode_platform">
-                                    The platform's search
-                                    <span class="text-muted">· {{ $platformUsable ? $platformSearch : 'DuckDuckGo' }}</span>
-                                </label>
-                                <div class="form-text mt-0">
-                                    @if($platformUsable)
-                                        Set by a super admin in admin settings, on the platform's account.
-                                    @else
-                                        The platform does not lend its search to workspaces, so this is DuckDuckGo.
-                                    @endif
-                                </div>
-                            </div>
-                            <div class="form-check mb-1">
-                                <input class="form-check-input" type="radio" name="web_search_mode" value="duckduckgo"
+                                <label for="web_search_mode_platform" class="segmented-opt"><i class="bi bi-hdd-network"></i> Platform</label>
+                                <input type="radio" class="visually-hidden" name="web_search_mode" value="duckduckgo"
                                        id="web_search_mode_duckduckgo" @checked($searchMode === 'duckduckgo')>
-                                <label class="form-check-label" for="web_search_mode_duckduckgo">DuckDuckGo</label>
-                                <div class="form-text mt-0">Free and needs no key. Rate limited: a way to try the feature, not to rely on.</div>
-                            </div>
-                            <div class="form-check">
-                                <input class="form-check-input" type="radio" name="web_search_mode" value="own"
+                                <label for="web_search_mode_duckduckgo" class="segmented-opt"><i class="bi bi-search"></i> DuckDuckGo</label>
+                                <input type="radio" class="visually-hidden" name="web_search_mode" value="own"
                                        id="web_search_mode_own" @checked($searchMode === 'own')>
-                                <label class="form-check-label" for="web_search_mode_own">This workspace's own key</label>
-                                <div class="form-text mt-0">Tavily returns page text; Brave returns snippets. Billed to the workspace's account.</div>
+                                <label for="web_search_mode_own" class="segmented-opt"><i class="bi bi-key"></i> Own key</label>
                             </div>
+                            @unless($platformUsable)
+                                <div class="form-text help-keep">The platform does not lend its search to workspaces, so Platform is DuckDuckGo.</div>
+                            @endunless
 
-                            <div class="d-flex align-items-center gap-2 mt-2 ms-4" id="webSearchOwn">
+                            <div class="d-flex align-items-center gap-2 mt-2" id="webSearchOwn">
                                 <select name="web_search_key_id" id="web_search_key_id" aria-label="Web search key"
                                         class="form-select form-select-sm @error('web_search_key_id') is-invalid @enderror" style="max-width: 280px;">
                                     <option value="">Choose a key…</option>
@@ -445,27 +420,27 @@
                                         <i class="bi bi-plus-lg"></i> New key
                                     </button>
                                 @endif
+                                @unless($canManageKeys)
+                                    <x-info-tip text="A system admin of this workspace adds keys." />
+                                @endunless
                             </div>
-                            @error('web_search_key_id')<div class="text-danger small mt-1 ms-4">{{ $message }}</div>@enderror
-                            @unless($canManageKeys)
-                                <div class="form-text ms-4">A system admin of this workspace adds keys.</div>
-                            @endunless
+                            @error('web_search_key_id')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
                         </div>
 
                         <div class="row g-3">
                             <div class="col-6">
                                 <label for="web_search_max_results" class="form-label">Results used</label>
+                                <x-info-tip text="More results cost more and crowd the prompt." />
                                 <input type="number" name="web_search_max_results" id="web_search_max_results"
                                        class="form-control font-monospace" min="1" max="10"
                                        value="{{ old('web_search_max_results', $bot->web_search_max_results) }}" required>
-                                <div class="form-text">More results cost more and crowd the prompt.</div>
                             </div>
                             <div class="col-6">
                                 <label for="web_search_country" class="form-label">Favour country</label>
+                                <x-info-tip text="Two-letter code. Leave empty for no bias." />
                                 <input type="text" name="web_search_country" id="web_search_country"
                                        class="form-control font-monospace text-uppercase" maxlength="2" placeholder="MY"
                                        value="{{ old('web_search_country', $bot->web_search_country) }}">
-                                <div class="form-text">Two-letter code. Leave empty for no bias.</div>
                             </div>
                         </div>
                     </div>
@@ -492,13 +467,9 @@
                             <input class="form-check-input" type="checkbox" role="switch" name="cache_enabled" value="1"
                                    id="cache_enabled" {{ old('cache_enabled', $bot->cache_enabled) ? 'checked' : '' }}>
                             <label class="form-check-label" for="cache_enabled">Reuse answers to questions already answered</label>
+                            <x-info-tip text="A question worded close enough to one answered from the knowledge base before gets that answer back at once, without searching or asking the model. Answers that used the database or the web are never kept, since records and pages change. Saving this page, or re-indexing a collection this bot reads, starts the cache afresh." />
                         </div>
-                        <div class="form-text mb-3">
-                            A question worded close enough to one answered from the knowledge base before gets that answer
-                            back at once, without searching or asking the model. Answers that used the database or the web are
-                            never kept, since records and pages change. Saving this page, or re-indexing a collection this bot
-                            reads, starts the cache afresh.
-                        </div>
+                        <div class="mb-3"></div>
 
                         <div class="row g-3">
                             <div class="col-12 col-md-7">
@@ -511,14 +482,13 @@
                                 ])
                             </div>
                             <div class="col-12 col-md-5">
-                                <label for="cache_ttl_hours" class="form-label slider-label"><span>Keep for</span></label>
+                                <label for="cache_ttl_hours" class="form-label slider-label"><span>Keep for <x-info-tip text="Up to 30 days." /></span></label>
                                 <div class="input-group input-group-sm" style="max-width: 160px;">
                                     <input type="number" min="1" max="720" name="cache_ttl_hours" id="cache_ttl_hours"
                                            class="form-control font-monospace"
                                            value="{{ old('cache_ttl_hours', $bot->cache_ttl_hours ?? 24) }}">
                                     <span class="input-group-text">hours</span>
                                 </div>
-                                <div class="form-text">Up to 30 days.</div>
                             </div>
                         </div>
 
@@ -568,8 +538,9 @@
                                     <label class="form-check-label" for="retrieval_enabled">
                                         Search the knowledge base before answering
                                     </label>
+                                    <x-info-tip text="Greetings, thanks and goodbyes never trigger a search, so a hello stays a hello." />
                                 </div>
-                                <div class="form-text mb-3">Greetings, thanks and goodbyes never trigger a search, so a hello stays a hello.</div>
+                                <div class="mb-3"></div>
 
                                 @if($collections->isEmpty())
                                     <p class="text-muted mb-0" style="font-size: 0.8125rem;">
@@ -606,12 +577,12 @@
                                     <div class="row g-3">
                                         <div class="col-12">
                                             <label for="retrieval_mode" class="form-label">Search mode</label>
+                                            <x-info-tip text="Hybrid suits most content. Keywords only helps when exact codes matter." />
                                             <select name="retrieval_mode" id="retrieval_mode" class="form-select">
                                                 <option value="hybrid" {{ old('retrieval_mode', $bot->retrieval_mode) === 'hybrid' ? 'selected' : '' }}>Hybrid, meaning and keywords</option>
                                                 <option value="vector" {{ old('retrieval_mode', $bot->retrieval_mode) === 'vector' ? 'selected' : '' }}>Meaning only</option>
                                                 <option value="keyword" {{ old('retrieval_mode', $bot->retrieval_mode) === 'keyword' ? 'selected' : '' }}>Keywords only</option>
                                             </select>
-                                            <div class="form-text">Hybrid suits most content. Keywords only helps when exact codes matter.</div>
                                         </div>
                                         <div class="col-12 col-md-6">
                                             @include('bots._slider', [
@@ -633,17 +604,13 @@
                                         <div class="col-12">
                                             @php($expansionChoice = old('query_expansion', $bot->query_expansion ?: 'off'))
                                             <label for="query_expansion" class="form-label">Query expansion</label>
+                                            <x-info-tip text="For visitors who ask in different words from your documents. Adds one model call before each search; the model is Query expansion in admin settings, or this bot's own. The question as asked is always searched too." />
                                             <select name="query_expansion" id="query_expansion" class="form-select">
                                                 <option value="off" @selected($expansionChoice === 'off')>Off, search the question as asked</option>
                                                 <option value="multi_query" @selected($expansionChoice === 'multi_query')>Multi-query, also search rephrasings</option>
                                                 <option value="hyde" @selected($expansionChoice === 'hyde')>HyDE, also search a hypothetical answer</option>
                                                 <option value="both" @selected($expansionChoice === 'both')>Both</option>
                                             </select>
-                                            <div class="form-text">
-                                                For visitors who ask in different words from your documents. Adds one model call
-                                                before each search; the model is Query expansion in admin settings, or this bot's own.
-                                                The question as asked is always searched too.
-                                            </div>
                                         </div>
                                         <div class="col-6">
                                             @include('bots._slider', [
@@ -711,12 +678,9 @@
                                            name="db_query_enabled" value="1" id="db_query_enabled"
                                            {{ old('db_query_enabled', $bot->db_query_enabled) ? 'checked' : '' }}>
                                     <label class="form-check-label" for="db_query_enabled">Query the database</label>
+                                    <x-info-tip text="Consulted in its turn from the source order. If no readable table can answer the question it is passed over, and if a query fails the next source gets its turn." />
                                 </div>
-                                <div class="form-text mb-3">
-                                    Consulted in its turn from the order on the left. If no readable
-                                    table can answer the question it is passed over, and if a query
-                                    fails the next source gets its turn.
-                                </div>
+                                <div class="mb-3"></div>
 
                                 @if($dbConnections->isEmpty())
                                     <p class="text-muted mb-0" style="font-size: 0.8125rem;">
@@ -758,15 +722,15 @@
                                     <div class="row g-3">
                                         <div class="col-6">
                                             <label for="db_max_rows" class="form-label">Rows returned at most</label>
+                                            <x-info-tip text="Every query is capped at this, whatever it asks for." />
                                             <input type="number" name="db_max_rows" id="db_max_rows" min="1" max="1000"
                                                    class="form-control font-monospace" value="{{ old('db_max_rows', $bot->db_max_rows) }}" required>
-                                            <div class="form-text">Every query is capped at this, whatever it asks for.</div>
                                         </div>
                                         <div class="col-6">
                                             <label for="db_query_timeout" class="form-label">Query timeout, seconds</label>
+                                            <x-info-tip text="The visitor is waiting, so keep this short." />
                                             <input type="number" name="db_query_timeout" id="db_query_timeout" min="1" max="120"
                                                    class="form-control font-monospace" value="{{ old('db_query_timeout', $bot->db_query_timeout) }}" required>
-                                            <div class="form-text">The visitor is waiting, so keep this short.</div>
                                         </div>
                                     </div>
                                 </div>
@@ -1144,11 +1108,9 @@
 
     // The order only decides who answers in Source order mode, so it is shown
     // only there. Still submitted either way, so switching back keeps it.
-    var note = document.getElementById('sourceOrderNote');
+    var orderBox = document.getElementById('sourceOrderList');
     function showOrder() {
-        var ordered = document.getElementById('combine_sources_off').checked;
-        list.hidden = !ordered;
-        note.hidden = !ordered;
+        orderBox.classList.toggle('d-none', !document.getElementById('combine_sources_off').checked);
     }
     document.querySelectorAll('input[name="combine_sources"]').forEach(function (radio) {
         radio.addEventListener('change', showOrder);

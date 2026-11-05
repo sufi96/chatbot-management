@@ -67,7 +67,8 @@ trait AssertsCalmHelp
 
     private function cardOf(DOMElement $node, DOMXPath $xpath, callable $has): string
     {
-        $card = $xpath->query("ancestor::*[{$has('card')}][1]", $node)->item(0);
+        // A tab pane inside a card is a card of its own: only one shows at a time.
+        $card = $xpath->query("ancestor::*[{$has('card')} or {$has('tab-pane')}][1]", $node)->item(0);
         if (!$card) {
             return '(outside a card)';
         }

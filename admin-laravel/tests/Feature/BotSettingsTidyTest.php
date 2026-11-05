@@ -41,4 +41,27 @@ class BotSettingsTidyTest extends TestCase
         $this->assertCalmHelp($html);
         $this->assertGreaterThanOrEqual(5, substr_count($html, 'data-bs-toggle="popover"'));
     }
+
+    public function test_brain_help_is_calm(): void
+    {
+        $this->assertCalmHelp($this->brainTab('brain'));
+    }
+
+    public function test_answer_sources_and_search_with_are_segmented(): void
+    {
+        $html = $this->brainTab('brain');
+        $this->assertMatchesRegularExpression('/class="segmented"[^>]*aria-label="Answer sources"/', $html);
+        $this->assertMatchesRegularExpression('/class="segmented"[^>]*aria-label="Search with"/', $html);
+        foreach (['combine_sources_on', 'combine_sources_off', 'web_search_mode_platform', 'web_search_mode_duckduckgo', 'web_search_mode_own'] as $id) {
+            $this->assertStringContainsString('for="' . $id . '" class="segmented-opt"', $html);
+        }
+    }
+
+    public function test_the_order_list_is_hidden_while_combined(): void
+    {
+        BotProfile::whereKey('bot_1')->update(['combine_sources' => true]);
+        $this->assertMatchesRegularExpression('/id="sourceOrderList"[^>]*class="[^"]*d-none/', $this->brainTab('brain'));
+        BotProfile::whereKey('bot_1')->update(['combine_sources' => false]);
+        $this->assertDoesNotMatchRegularExpression('/id="sourceOrderList"[^>]*class="[^"]*d-none/', $this->brainTab('brain'));
+    }
 }

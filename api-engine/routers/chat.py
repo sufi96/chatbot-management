@@ -4,7 +4,7 @@ import time
 import uuid
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
-from typing import List, Dict, Optional
+from typing import Any, List, Dict, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,6 +26,7 @@ import roles
 import shield
 import sources
 import trace_token
+import visitor
 import connectors
 from kb.embedding import client_for as embedding_client_for
 from kb.retrieval import augment_system_prompt
@@ -191,6 +192,10 @@ class ChatStreamRequest(BaseModel):
     # Sent by the console assistant's widget: who is signed in to the console.
     # Passed to the portal unread; see console_tools.py.
     console_token: Optional[str] = Field(None, max_length=4000)
+    # What the visitor gave on the welcome screen, sent once with the first
+    # message after it. Any shape is accepted and visitor.clean keeps only
+    # what the bot's own welcome screen asks for.
+    visitor_details: Optional[Any] = None
 
 async def save_assistant_message(conv_id: str, **fields) -> None:
     """Write the bot's side of an exchange once its stream has ended.
@@ -301,6 +306,13 @@ async def chat_stream(
 
     conversation = await conversation_for(db, bot, req.session_id, origin_header)
 
+    # The welcome screen's answers, kept once: later requests cannot change
+    # who the visitor said they were.
+    welcome_blocks = (bot.welcome_blocks or []) if bot.welcome_enabled else []
+    if welcome_blocks and req.visitor_details is not None and not conversation.visitor_details:
+        conversation.visitor_details = visitor.clean(req.visitor_details, welcome_blocks)
+    known_visitor = conversation.visitor_details if welcome_blocks else None
+
     file_rules = file_settings.for_bot(bot)
     attaching = file_rules.in_enabled and bool(req.attachments)
     if attaching and len(req.attachments) > file_rules.per_message:
@@ -354,9 +366,9 @@ async def chat_stream(
         # checked; it goes out whole, or the output refusal goes in its place.
         rules_out = guard.output_rules(bot)
         holding = bool(rules_out)
-        # The visitor's own details, fine to repeat to them. Filled in by the
-        # welcome screen; empty until a bot has one.
-        visitor_note = ""
+        # The visitor's own details from the welcome screen, fine to repeat
+        # to them. Empty when the bot has no welcome screen.
+        visitor_note = visitor.note(known_visitor, welcome_blocks)
 
         async def held_verdict(answer: str):
             """Whether a held answer may go out: (replaced, verdict). The admin
@@ -397,7 +409,8 @@ async def chat_stream(
             async def bot_input():
                 if not rules_in:
                     return guard.Verdict()
-                return await guard.check_bot_rules(bot, req.message, rules_in, "input")
+                return await guard.check_bot_rules(bot, req.message, rules_in, "input",
+                                                   visitor_note=visitor_note)
 
             decision, verdict, own = await asyncio.gather(
                 intent.decide(bot, req.message, turns, engine_settings, enabled),
@@ -517,6 +530,8 @@ async def chat_stream(
                 call.status == "awaiting_confirm" for call in tool_log)):
             fallback = "answer_anyway"
         final_prompt = augment_system_prompt(bot.system_prompt or "", context_block, fallback)
+        # Who the visitor said they were, by each field's label.
+        final_prompt += visitor.prompt_block(known_visitor, welcome_blocks)
         if found and found.guidance:
             final_prompt += ("\n\nFor this request, follow these steps from a skill the operator wrote:\n"
                              + found.guidance)

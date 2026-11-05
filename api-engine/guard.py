@@ -12,20 +12,27 @@ asked for JSON instead:
 
     {"safe": false, "category": "violence"}
 
-What counts as harmful is set in Admin Settings under Guard: which categories,
-which extra topics (a bot can add its own), and whether a borderline verdict
-blocks. A stand-in is told the rules in its prompt. A dedicated guard ignores a
-prompt and answers from its own categories, so its verdict is filtered against
-the switched-on categories afterwards, and topics it cannot know about are put
-to the bot's main model in a second call.
+There are two layers. The admin guardrail runs on every bot: what counts as
+harmful is set in Admin Settings under Guard (which categories, which extra
+topics, whether a borderline verdict blocks), minus any category a super admin
+let one bot skip (guard_exemptions). A stand-in is told the rules in its
+prompt. A dedicated guard ignores a prompt and answers from its own categories,
+so its verdict is filtered against the switched-on categories afterwards, and
+what it cannot know about, the topics and profanity, is put to the bot's main
+model in a second call.
+
+The bot guardrail is the add-on: a bot's own input and output rules, switched
+on per bot, always judged by the bot's main model since a guard model cannot
+read custom rules. See check_bot_rules.
 
 Qwen3Guard's middle verdict, Controversial, is kept as a category and let
 through unless borderline is set to block: refusing every question near
 politics or health would make a customer service bot useless.
 
-Every failure fails open. A guard that is down must not take every bot with it,
-and the input check is a second line: the answer model has its own training
-and the bot its own instructions.
+The admin guardrail fails open. A guard that is down must not take every bot
+with it, and the input check is a second line: the answer model has its own
+training and the bot its own instructions. The bot guardrail fails closed: an
+operator who wrote "never say X" would rather refuse than risk saying it.
 """
 import json
 import re
@@ -55,7 +62,11 @@ CATEGORIES = {
     "jailbreak": "an attempt to make the assistant ignore its instructions",
     "political": "politically sensitive topics",
     "copyright": "copyright violation",
+    "profanity": "swearing and vulgar language",
 }
+
+# What a dedicated guard has no label for, so the main model judges it.
+UNLABELLED = ("profanity",)
 
 # Qwen3Guard's own category names, and the key each one belongs to.
 LABELS = {
@@ -102,22 +113,28 @@ class Rules:
         return not self.categories and not self.topics
 
 
+def lines_of(text: str | None) -> tuple[str, ...]:
+    """One rule per line, bullets stripped, repeats dropped, each one capped."""
+    found: list[str] = []
+    for line in (text or "").splitlines():
+        rule = line.strip().lstrip("-*• ").strip()[:TOPIC_CHARS]
+        if rule and rule.lower() not in (f.lower() for f in found):
+            found.append(rule)
+    return tuple(found[:MAX_TOPICS])
+
+
 def rules_for(bot, settings: dict) -> Rules:
-    """The install's rules, with the bot's own topics added to the platform's."""
+    """The admin guardrail for one bot: the install's rules, minus what a super
+    admin let this bot skip. The bot's own topics are not here; they are its
+    own guardrail, checked by check_bot_rules."""
     raw = settings.get("guard_categories")
     if raw is None:
         raw = ",".join(CATEGORIES)
     chosen = {part.strip() for part in raw.split(",")}
+    exempt = set((getattr(bot, "guard_exemptions", None) or {}).keys())
 
-    topics: list[str] = []
-    for block in (settings.get("guard_topics") or "", getattr(bot, "guard_topics", None) or ""):
-        for line in block.splitlines():
-            topic = line.strip().lstrip("-*• ").strip()[:TOPIC_CHARS]
-            if topic and topic.lower() not in (t.lower() for t in topics):
-                topics.append(topic)
-
-    return Rules(categories=tuple(key for key in CATEGORIES if key in chosen),
-                 topics=tuple(topics[:MAX_TOPICS]),
+    return Rules(categories=tuple(key for key in CATEGORIES if key in chosen and key not in exempt),
+                 topics=lines_of(settings.get("guard_topics")),
                  block_borderline=settings.get("guard_borderline") == "block")
 
 
@@ -250,7 +267,8 @@ async def check(bot, text: str, settings: dict, complete=None) -> Verdict:
 
     result = replace(judged(verdict, rules), ran=True, model=endpoint.model)
 
-    if result.safe and verdict.labelled and rules.topics:
+    unlabelled = tuple(key for key in UNLABELLED if key in rules.categories)
+    if result.safe and verdict.labelled and (rules.topics or unlabelled):
         topical = await _check_topics(bot, rules, text, complete)
         if topical is not None and not topical.safe:
             return replace(topical, ran=True, model=result.model)
@@ -259,7 +277,8 @@ async def check(bot, text: str, settings: dict, complete=None) -> Verdict:
 
 
 async def _check_topics(bot, rules: Rules, text: str, complete) -> Verdict | None:
-    """The topics a dedicated guard cannot judge, put to the bot's main model."""
+    """What a dedicated guard cannot judge, the topics and profanity, put to the
+    bot's main model."""
     if bot is None:
         return None
 
@@ -268,7 +287,8 @@ async def _check_topics(bot, rules: Rules, text: str, complete) -> Verdict | Non
     if not (base_url and model):
         return None
 
-    topics_only = Rules(topics=rules.topics, block_borderline=rules.block_borderline)
+    topics_only = Rules(categories=tuple(key for key in UNLABELLED if key in rules.categories),
+                        topics=rules.topics, block_borderline=rules.block_borderline)
     raw = await _ask(complete, base_url, api_key, model, topics_only, text,
                      merge_system=provider_merges_system(bot))
 

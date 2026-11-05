@@ -15,10 +15,17 @@ class FakeProvider:
 
 
 class FakeBot:
-    def __init__(self, guard_refusal=None):
+    def __init__(self, guard_refusal=None, **fields):
         self.provider = FakeProvider()
         self.model_name = "qwen3.5:4b"
         self.guard_refusal = guard_refusal
+        self.guard_topics = None
+        self.guard_exemptions = None
+        self.guard_custom_enabled = False
+        self.guard_output_rules = None
+        self.guard_output_refusal = None
+        for key, value in fields.items():
+            setattr(self, key, value)
 
 
 def replying(text, calls=None):
@@ -195,16 +202,63 @@ async def test_the_prompt_names_only_the_categories_switched_on():
 
 
 @pytest.mark.asyncio
-async def test_platform_and_bot_topics_are_both_in_the_prompt():
-    bot = FakeBot()
-    bot.guard_topics = "medical diagnosis"
+async def test_only_the_platforms_topics_are_admin_rules():
+    """A bot's own topics are its own guardrail, checked apart. See check_bot_rules."""
+    bot = FakeBot(guard_topics="medical diagnosis")
     calls = []
 
     await guard.check(bot, "hello", rules(guard_topics="competitor pricing\n\n"),
                       complete=replying('{"safe": true, "category": ""}', calls))
 
     assert "- competitor pricing" in calls[0]["system_prompt"]
-    assert "- medical diagnosis" in calls[0]["system_prompt"]
+    assert "medical diagnosis" not in calls[0]["system_prompt"]
+
+
+def test_profanity_is_a_category():
+    assert "profanity" in guard.CATEGORIES
+
+
+def test_an_exempt_category_is_not_guarded_for_that_bot():
+    bot = FakeBot(guard_exemptions={"violence": {"by": 1, "by_name": "S", "at": "2026-11-05T00:00:00Z"}})
+    assert guard.rules_for(bot, {"guard_categories": "violence,hate"}).categories == ("hate",)
+
+
+def test_an_exemption_for_an_unknown_key_changes_nothing():
+    bot = FakeBot(guard_exemptions={"nonsense": {}})
+    assert guard.rules_for(bot, {"guard_categories": "violence,hate"}).categories == ("violence", "hate")
+
+
+def test_a_bot_without_exemptions_gets_every_switched_on_category():
+    assert guard.rules_for(None, {"guard_categories": "violence"}).categories == ("violence",)
+
+
+@pytest.mark.asyncio
+async def test_profanity_behind_a_dedicated_guard_goes_to_the_main_model():
+    """Qwen3Guard has no profanity label, so the bot's main model judges it."""
+    settings = rules(guard_model_base_url="http://spark-b:8004/v1", guard_model_name="qwen3guard-gen-4b")
+    replies = iter(["Safety: Safe\nCategories: None", '{"safe": false, "category": "profanity"}'])
+    calls = []
+
+    async def complete(**kwargs):
+        calls.append(kwargs)
+        return next(replies)
+
+    verdict = await guard.check(FakeBot(), "you f***ing idiot", settings, complete=complete)
+
+    assert len(calls) == 2
+    assert calls[1]["model_name"] == "qwen3.5:4b"
+    assert "profanity" in calls[1]["system_prompt"]
+    assert verdict.safe is False and verdict.category == "profanity"
+
+
+@pytest.mark.asyncio
+async def test_with_profanity_exempt_a_dedicated_guard_makes_no_second_call():
+    settings = rules(guard_model_base_url="http://spark-b:8004/v1", guard_model_name="qwen3guard-gen-4b")
+    calls = []
+    await guard.check(FakeBot(guard_exemptions={"profanity": {}}), "hi", settings,
+                      complete=replying("Safety: Safe\nCategories: None", calls))
+
+    assert len(calls) == 1
 
 
 @pytest.mark.asyncio

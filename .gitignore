@@ -50,3 +50,6 @@ tts-server/data/
 
 # Chat files (attachments and files bots hand back), local storage
 /storage/
+
+# Brainstorm mockups and plan ledgers, local only
+.superpowers/

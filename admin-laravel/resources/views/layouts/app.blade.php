@@ -137,6 +137,12 @@
                     <span>Users and roles</span>
                 </a>
 
+                {{-- Why answers said what they said, across every bot. --}}
+                <a href="{{ route('admin.explainability') }}" class="sidebar-link {{ request()->routeIs('admin.explainability') ? 'active' : '' }}">
+                    <i class="bi bi-eye"></i>
+                    <span>Explainability</span>
+                </a>
+
             @endif
 
             {{-- Platform settings, one link per group of categories; each

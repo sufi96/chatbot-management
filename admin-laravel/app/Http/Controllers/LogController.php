@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\BotProfile;
 use App\Models\ChatConversation;
 use App\Models\ChatFile;
+use App\Models\ChatMessage;
 use App\Services\EngineClient;
 use App\Support\BotSelection;
 use App\Support\ConversationList;
@@ -70,7 +71,20 @@ class LogController extends Controller
             'message_count' => $conversation->messages->count(),
             'models' => $this->modelsUsed($conversation),
             'messages' => $conversation->messages,
+            // Measuring passage influence costs model calls, so it is a super admin's.
+            'can_measure' => $user->isSuperAdmin(),
         ]);
+    }
+
+    /** Measure which passages drove one answer. Super admins only, by route. */
+    public function influence(string $id)
+    {
+        $message = ChatMessage::findOrFail($id);
+        abort_unless($message->sender === 'assistant', 404);
+
+        $result = EngineClient::measureInfluence($message->id);
+
+        return response()->json($result, $result['success'] ? 200 : 422);
     }
 
     /**

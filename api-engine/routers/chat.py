@@ -17,6 +17,7 @@ from database import (get_db, get_settings, provider_endpoint, provider_merges_s
 import answer_cache
 import builtin_tools
 import console_tools
+import explain
 import grounding
 import guard
 import history
@@ -422,6 +423,10 @@ async def chat_stream(
                     conv_id, content=cached.answer, cache_hit=True,
                     source_kind=cached.source_kind,
                     citations=json.dumps(cached.citations) if cached.citations else None,
+                    evidence=explain.evidence(decision.query, cached.citations,
+                                              explain.confidence(cached.source_kind, cached.citations,
+                                                                 None, cache_hit=True)),
+                    confidence="medium",
                     model_trace=roles.model_trace(None, {"intent": decision.model,
                                                          "cache": engine_settings["embedding_model"]}),
                     first_token_ms=waited, response_ms=waited)
@@ -555,7 +560,10 @@ async def chat_stream(
             "source_kind": sources.answer_kind(found, searched, blocked),
             # What the widget was shown, so the page can count which documents
             # and sites actually answer visitors.
-            "citations": json.dumps(found.citations) if (found and found.citations) else None,
+            "citations": json.dumps(explain.public(found.citations)) if (found and found.citations) else None,
+            # The operator's view of the same: scores and passage text. The
+            # confidence is added once the grounding check has run.
+            "evidence": explain.evidence(decision.query, found.citations if found else [], None),
         }
         answer_fields["id"] = answer_id
 
@@ -661,6 +669,12 @@ async def chat_stream(
             if not flag and canary and leak.copies_prompt(full_text, bot.system_prompt or ""):
                 flag = leak.FLAG
 
+            level = explain.confidence(found.kind if found else None,
+                                       found.citations if found else [], grounded.grounded)
+            if level:
+                answer_fields["evidence"] = explain.evidence(decision.query, found.citations, level)
+                answer_fields["confidence"] = level["level"]
+
             await save_assistant_message(
                 conv_id,
                 content=full_text,
@@ -695,7 +709,7 @@ async def chat_stream(
                         await answer_cache.store(
                             session, bot, decision.query, query_vector,
                             engine_settings["embedding_model"], full_text,
-                            found.citations, found.kind)
+                            explain.public(found.citations), found.kind)
                 except Exception as error:
                     print(f"[Cache] Could not keep the answer: {error}")
 
@@ -707,7 +721,7 @@ async def chat_stream(
         # answered, which the titles alone do not say.
         if found and found.citations:
             payload = {"type": "sources", "kind": found.kind,
-                       "sources": found.citations}
+                       "sources": explain.public(found.citations)}
             yield f"data: {json.dumps(payload)}\n\n"
         if tool_log and trace_token.valid(req.trace_token, bot.id, app_settings.ADMIN_API_TOKEN,
                                           int(time.time())):

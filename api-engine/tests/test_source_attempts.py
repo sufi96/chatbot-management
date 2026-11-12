@@ -5,6 +5,8 @@ model, a database or an HTTP request.
 """
 import pytest
 
+import explain
+
 from dbquery.result import DbAnswer
 from sources import attempts
 
@@ -31,6 +33,8 @@ class FakeChunk:
         self.source_id = source_id
         self.content = content
         self.reranked = reranked
+        # The rest of a RetrievedChunk, which explain.passage reads.
+        self.chunk_id, self.score, self.heading_path, self.similarity = 1, 0.5, "", None
 
 
 SETTINGS = {"context_char_budget": 6000, "web_search_provider": "duckduckgo"}
@@ -50,7 +54,7 @@ async def test_documents_with_passages_is_an_answer():
 
     assert result.has_content is True
     assert result.kind == "documents"
-    assert result.citations == [
+    assert explain.public(result.citations) == [
         {"n": 1, "title": "Hybrid Work Policy", "source_id": "src_1"}]
 
 
@@ -82,7 +86,7 @@ async def test_a_database_query_that_ran_is_an_answer_and_cites_the_connection()
     assert result.row_count == 4
     # The connection's name and nothing else. A visitor must not learn the
     # table names, let alone the statement.
-    assert result.citations == [{"n": 1, "title": "Shop database"}]
+    assert explain.public(result.citations) == [{"n": 1, "title": "Shop database"}]
 
 
 @pytest.mark.asyncio
@@ -109,7 +113,7 @@ async def test_web_results_are_an_answer_and_carry_their_links():
     result = await attempts.web(FakeBot(), "weather?", SETTINGS, search=search)
 
     assert result.has_content is True
-    assert result.citations == [
+    assert explain.public(result.citations) == [
         {"n": 1, "title": "Weather today", "url": "https://example.test/weather"}]
 
 

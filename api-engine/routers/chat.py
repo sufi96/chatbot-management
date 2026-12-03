@@ -15,6 +15,7 @@ from config import settings as app_settings
 from database import (get_db, get_settings, provider_endpoint, provider_merges_system, BotProfile, ChatFile, System,
                       ChatConversation, ChatMessage, ChatToolCall, BotKbCollection)
 import answer_cache
+from session_ids import SESSION_ID_PATTERN, session_id_ok  # noqa: F401
 import builtin_tools
 import console_tools
 import grounding
@@ -177,7 +178,7 @@ ATTACHED_ONLY = "Please read the attached file."
 
 class ChatStreamRequest(BaseModel):
     bot_id: str
-    session_id: str
+    session_id: str = Field(pattern=SESSION_ID_PATTERN)
     # Long enough for any real question; a cap stops one request filling the
     # model's context, and the guard's, with a pasted document.
     message: str = Field("", max_length=MESSAGE_CHARS)
@@ -930,7 +931,7 @@ CONFIRM_MINUTES = 10
 
 class ActionDecision(BaseModel):
     bot_id: str
-    session_id: str
+    session_id: str = Field(pattern=SESSION_ID_PATTERN)
     decision: str = Field(pattern="^(confirm|decline)$")
     # The console assistant's: whose rights the change runs with, checked again
     # by the portal at this moment.

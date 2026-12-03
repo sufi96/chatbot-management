@@ -41,13 +41,25 @@
     var apiHost = scriptTag.getAttribute("data-api-host") || defaultApiHost;
     apiHost = apiHost.replace(/\/+$/, "");
 
-    // Unique session ID per browser tab/session
+    // One session per browser tab. The id is the visitor's key to their own
+    // conversation: the engine hands the history back to whoever sends it. So it
+    // comes from the browser's cryptographic random source, never Math.random,
+    // and the engine refuses anything short. An id from an older widget (the
+    // short kind) is replaced rather than sent.
     var sessionKey = "cb_session_" + botId;
     function newSessionId() {
-        return "sess_" + Math.random().toString(36).substring(2, 11) + Date.now().toString(36);
+        if (window.crypto && typeof window.crypto.randomUUID === "function") {
+            return "sess_" + window.crypto.randomUUID();
+        }
+        // randomUUID needs a secure context; getRandomValues does not.
+        var bytes = new Uint8Array(16);
+        window.crypto.getRandomValues(bytes);
+        return "sess_" + Array.prototype.map.call(bytes, function (b) {
+            return ("0" + b.toString(16)).slice(-2);
+        }).join("");
     }
     var sessionId = sessionStorage.getItem(sessionKey);
-    if (!sessionId) {
+    if (!sessionId || !/^[A-Za-z0-9_-]{32,100}$/.test(sessionId)) {
         sessionId = newSessionId();
         sessionStorage.setItem(sessionKey, sessionId);
     }

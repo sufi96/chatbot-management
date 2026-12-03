@@ -82,7 +82,7 @@ async def post(factory, message="tell me about your shop", history=None, bot_id=
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         response = await client.post("/api/v1/chat/stream", json={
-            "bot_id": bot_id, "session_id": "s1", "message": message,
+            "bot_id": bot_id, "session_id": "sess_00000000-0000-4000-8000-000000000001", "message": message,
             "history": history or []})
 
     events = [line[6:] for line in response.text.splitlines() if line.startswith("data: ")]
@@ -110,7 +110,7 @@ async def read_until_done(factory, message="tell me about your shop"):
     that moment, then closes the stream the way a disconnect would."""
     async with factory() as session:
         response = await chat.chat_stream(
-            chat.ChatStreamRequest(bot_id="bot_1", session_id="s1", message=message, history=[]),
+            chat.ChatStreamRequest(bot_id="bot_1", session_id="sess_00000000-0000-4000-8000-000000000001", message=message, history=[]),
             FakeRequest(), session)
 
         async for chunk in response.body_iterator:
@@ -412,7 +412,7 @@ async def post_from(factory, origin, bot_id):
     headers = {"origin": origin} if origin else {}
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         return await client.post("/api/v1/chat/stream", headers=headers, json={
-            "bot_id": bot_id, "session_id": "s1", "message": "hello", "history": []})
+            "bot_id": bot_id, "session_id": "sess_00000000-0000-4000-8000-000000000001", "message": "hello", "history": []})
 
 
 @pytest.mark.asyncio

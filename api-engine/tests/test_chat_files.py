@@ -13,7 +13,7 @@ from tests.test_chat_route import answering, factory, update_bot  # noqa: F401  
 ON = {"in_enabled": True}
 
 
-async def a_file(factory, file_id, session_id="s1", text="The warranty lasts 24 months."):
+async def a_file(factory, file_id, session_id="sess_00000000-0000-4000-8000-000000000001", text="The warranty lasts 24 months."):
     async with factory() as session:
         conv = (await session.execute(select(ChatConversation).where(
             ChatConversation.session_id == session_id))).scalars().first()
@@ -28,7 +28,7 @@ async def a_file(factory, file_id, session_id="s1", text="The warranty lasts 24 
         await session.commit()
 
 
-async def send(factory, message, attachments, session_id="s1"):
+async def send(factory, message, attachments, session_id="sess_00000000-0000-4000-8000-000000000001"):
     app = FastAPI()
     app.include_router(chat.router)
 
@@ -62,7 +62,7 @@ async def test_an_attached_file_is_read_into_the_answer(factory, monkeypatch):
 
 async def test_another_sessions_file_is_ignored(factory, monkeypatch):
     await update_bot(factory, file_settings=ON)
-    await a_file(factory, "theirs", session_id="s9", text="Secret salary list")
+    await a_file(factory, "theirs", session_id="sess_00000000-0000-4000-8000-000000000009", text="Secret salary list")
     calls = []
     monkeypatch.setattr(LLMAdapter, "stream_chat", answering("ok", calls=calls))
 

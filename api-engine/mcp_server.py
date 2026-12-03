@@ -9,6 +9,8 @@ sources and logging all apply exactly as for a visitor.
 import hashlib
 import json
 import uuid
+
+from session_ids import session_id_ok
 from datetime import datetime
 
 import httpx
@@ -97,7 +99,7 @@ async def ask_bot(bot_id: str, question: str, session_id: str | None = None) -> 
         await _bot(session, await _workspace(session), bot_id)
 
     # chat_conversations.session_id holds 100 characters.
-    session_id = (session_id if (session_id or "").startswith("mcp-") and len(session_id) <= 100
+    session_id = (session_id if (session_id or "").startswith("mcp-") and session_id_ok(session_id)
                   else f"mcp-{uuid.uuid4()}")
     answer, sources, pending = [], [], None
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=APP), base_url="http://c4", timeout=120) as client:

@@ -31,7 +31,7 @@ def no_clamav(monkeypatch):
     monkeypatch.setattr(scan_module, "scan", unavailable)
 
 
-async def upload(factory, name="notes.txt", data=b"The shop opens at 9am.", session_id="s1"):
+async def upload(factory, name="notes.txt", data=b"The shop opens at 9am.", session_id="sess_00000000-0000-4000-8000-000000000001"):
     app = FastAPI()
     app.include_router(files_router.router)
 
@@ -105,8 +105,8 @@ async def test_the_daily_cap_stops_a_flood(factory):
     await update_bot(factory, file_settings=ON)
 
     assert (await upload(factory)).status_code == 200
-    assert (await upload(factory, session_id="s2")).status_code == 200  # same visitor, new chat
-    assert (await upload(factory, session_id="s3")).status_code == 429
+    assert (await upload(factory, session_id="sess_00000000-0000-4000-8000-000000000002")).status_code == 200  # same visitor, new chat
+    assert (await upload(factory, session_id="sess_00000000-0000-4000-8000-000000000003")).status_code == 429
 
 
 async def test_an_image_nothing_can_read_is_kept_and_says_so(factory, monkeypatch):

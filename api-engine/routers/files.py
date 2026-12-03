@@ -22,6 +22,7 @@ from files import scan as scanning
 from files import settings as file_settings
 from files.settings import IMAGE_TYPES
 from routers.kb import require_admin_token
+from session_ids import SESSION_ID_PATTERN
 
 router = APIRouter(prefix="/api/v1/chat/files", tags=["files"])
 
@@ -78,7 +79,7 @@ async def store_file(db, bot, conversation_id: str, direction: str, name: str, c
 
 
 @router.post("")
-async def upload(request: Request, bot_id: str = Form(...), session_id: str = Form(..., max_length=200),
+async def upload(request: Request, bot_id: str = Form(...), session_id: str = Form(..., pattern=SESSION_ID_PATTERN),
                  file: UploadFile = File(...), db: AsyncSession = Depends(get_db)):
     from routers.chat import conversation_for
 
@@ -149,7 +150,7 @@ async def answer_as_file(db, bot, conversation_id: str, message_id: str, markdow
 
 class ExportRequest(BaseModel):
     bot_id: str
-    session_id: str = Field(max_length=200)
+    session_id: str = Field(pattern=SESSION_ID_PATTERN)
     message_id: str
     format: str
 

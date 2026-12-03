@@ -47,7 +47,7 @@ async def call(factory, method, url, **kwargs):
         return await client.request(method, url, **kwargs)
 
 
-async def an_answer(factory, session_id="s1", content=TABLE):
+async def an_answer(factory, session_id="sess_00000000-0000-4000-8000-000000000001", content=TABLE):
     async with factory() as session:
         session.add(ChatConversation(id=f"conv_{session_id}", bot_id="bot_1", session_id=session_id))
         session.add(ChatMessage(id=f"msg_{session_id}", conversation_id=f"conv_{session_id}",
@@ -56,7 +56,7 @@ async def an_answer(factory, session_id="s1", content=TABLE):
     return f"msg_{session_id}"
 
 
-def export(message_id, fmt="xlsx", session_id="s1"):
+def export(message_id, fmt="xlsx", session_id="sess_00000000-0000-4000-8000-000000000001"):
     return {"bot_id": "bot_1", "session_id": session_id, "message_id": message_id, "format": fmt}
 
 
@@ -77,7 +77,7 @@ async def test_an_answer_downloads_as_excel(factory):
 
 async def test_another_sessions_answer_cannot_be_exported(factory):
     await update_bot(factory, file_settings=OUT)
-    message_id = await an_answer(factory, session_id="s9")
+    message_id = await an_answer(factory, session_id="sess_00000000-0000-4000-8000-000000000009")
 
     assert (await call(factory, "POST", "/api/v1/chat/files/export", json=export(message_id))).status_code == 404
 
@@ -101,8 +101,8 @@ async def test_a_download_link_needs_its_session_and_token_and_ends(factory):
     made = (await call(factory, "POST", "/api/v1/chat/files/export", json=export(await an_answer(factory)))).json()
     file_id = made["id"]
 
-    assert (await call(factory, "GET", made["url"].replace("session_id=s1", "session_id=s9"))).status_code == 404
-    assert (await call(factory, "GET", f"/api/v1/chat/files/{file_id}/download?session_id=s1&token=nope")).status_code == 404
+    assert (await call(factory, "GET", made["url"].replace("session_id=sess_00000000-0000-4000-8000-000000000001", "session_id=sess_00000000-0000-4000-8000-000000000009"))).status_code == 404
+    assert (await call(factory, "GET", f"/api/v1/chat/files/{file_id}/download?session_id=sess_00000000-0000-4000-8000-000000000001&token=nope")).status_code == 404
 
     async with factory() as session:
         row = await session.get(ChatFile, file_id)

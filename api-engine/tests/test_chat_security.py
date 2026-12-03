@@ -27,7 +27,7 @@ async def post(factory, message="tell me about your shop", history=None, headers
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         response = await client.post("/api/v1/chat/stream", headers=headers or {}, json={
-            "bot_id": "bot_1", "session_id": "s1", "message": message, "history": history or []})
+            "bot_id": "bot_1", "session_id": "sess_00000000-0000-4000-8000-000000000001", "message": message, "history": history or []})
 
     events = [line[6:] for line in response.text.splitlines() if line.startswith("data: ")]
     return response, events
@@ -263,3 +263,35 @@ async def test_an_unsupported_answer_is_flagged_and_not_cached(factory, monkeypa
     async with factory() as session:
         from sqlalchemy import select
         assert (await session.execute(select(AnswerCache))).scalars().all() == []
+
+
+# --- session ids ---------------------------------------------------------------
+
+@pytest.mark.parametrize("weak", ["s1", "sess_abc123", "x" * 31, "sess_" + "a" * 40 + "!", "a" * 101])
+def test_a_guessable_or_malformed_session_id_is_refused(weak):
+    assert chat.session_id_ok(weak) is False
+
+
+@pytest.mark.parametrize("strong", ["sess_3f1c2a9e-7b4d-4e8a-9c1f-0a2b3c4d5e6f",
+                                    "mcp-3f1c2a9e-7b4d-4e8a-9c1f-0a2b3c4d5e6f",
+                                    "a" * 32])
+def test_a_random_session_id_is_accepted(strong):
+    assert chat.session_id_ok(strong) is True
+
+
+@pytest.mark.asyncio
+async def test_the_stream_refuses_a_short_session_id(factory, monkeypatch):
+    monkeypatch.setattr(chat.LLMAdapter, "stream_chat", model_must_not_answer)
+    app = FastAPI()
+    app.include_router(chat.router)
+
+    async def session():
+        async with factory() as s:
+            yield s
+
+    app.dependency_overrides[get_db] = session
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.post("/api/v1/chat/stream", json={
+            "bot_id": "bot_1", "session_id": "sess_k3j2h1", "message": "hi"})
+
+    assert response.status_code == 422

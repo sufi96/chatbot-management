@@ -15,7 +15,7 @@ BLOCKS = [{"type": "field", "key": "nama", "label": "Nama", "input": "short_text
 DETAILS = {"values": {"nama": "Aisyah", "evil": "x"}, "agreed": {"1": "2026-11-05T01:00:00Z"}}
 
 
-async def send(factory, message, details=None, session_id="s1"):
+async def send(factory, message, details=None, session_id="sess_00000000-0000-4000-8000-000000000001"):
     app = FastAPI()
     app.include_router(chat.router)
 
@@ -31,7 +31,7 @@ async def send(factory, message, details=None, session_id="s1"):
         return await client.post("/api/v1/chat/stream", json=body)
 
 
-async def kept(factory, session_id="s1"):
+async def kept(factory, session_id="sess_00000000-0000-4000-8000-000000000001"):
     async with factory() as session:
         conversation = (await session.execute(select(ChatConversation).where(
             ChatConversation.session_id == session_id))).scalars().first()

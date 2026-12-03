@@ -145,7 +145,7 @@ async def post_console(factory, token="tok-aina", message="which bots are off?")
     app.dependency_overrides[get_db] = session
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         response = await client.post("/api/v1/chat/stream", headers={"origin": "http://localhost:8080"}, json={
-            "bot_id": "bot_console_assistant", "session_id": "s1", "message": message, "history": [],
+            "bot_id": "bot_console_assistant", "session_id": "sess_00000000-0000-4000-8000-000000000001", "message": message, "history": [],
             "console_token": token})
     return response, [line[6:] for line in response.text.splitlines() if line.startswith("data: ")]
 
@@ -221,7 +221,7 @@ async def test_a_workspace_bot_never_asks_the_portal_for_console_tools(factory, 
 
     app.dependency_overrides[get_db] = session
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        await client.post("/api/v1/chat/stream", json={"bot_id": "bot_1", "session_id": "s1", "message": "hi",
+        await client.post("/api/v1/chat/stream", json={"bot_id": "bot_1", "session_id": "sess_00000000-0000-4000-8000-000000000001", "message": "hi",
                                                        "history": [], "console_token": "tok-aina"})
 
     assert seen["tokens"] == []
@@ -233,7 +233,7 @@ async def test_a_workspace_bot_never_asks_the_portal_for_console_tools(factory, 
 async def waiting_console_action(factory):
     await console_bot(factory)
     async with factory() as s:
-        s.add(ChatConversation(id="conv_c", bot_id="bot_console_assistant", session_id="s1", origin=""))
+        s.add(ChatConversation(id="conv_c", bot_id="bot_console_assistant", session_id="sess_00000000-0000-4000-8000-000000000001", origin=""))
         s.add(ChatToolCall(id="act_c", conversation_id="conv_c", connector_tool_id=None,
                            tool_name="set_bot_active", arguments={"bot": "HR Helper", "active": False},
                            status="awaiting_confirm", created_at=datetime.utcnow()))
@@ -251,7 +251,7 @@ async def decide_console(factory, token="tok-aina", decision="confirm"):
     app.dependency_overrides[get_db] = session
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         return await client.post("/api/v1/chat/actions/act_c", headers={"origin": "http://localhost:8080"}, json={
-            "bot_id": "bot_console_assistant", "session_id": "s1", "decision": decision, "console_token": token})
+            "bot_id": "bot_console_assistant", "session_id": "sess_00000000-0000-4000-8000-000000000001", "decision": decision, "console_token": token})
 
 
 def calling(monkeypatch, outcome):

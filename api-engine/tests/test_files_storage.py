@@ -75,7 +75,7 @@ async def session():
         await conn.run_sync(Base.metadata.create_all)
     factory = async_sessionmaker(engine, expire_on_commit=False)
     async with factory() as s:
-        s.add(ChatConversation(id="c1", bot_id="b1", session_id="s1"))
+        s.add(ChatConversation(id="c1", bot_id="b1", session_id="sess_00000000-0000-4000-8000-000000000001"))
         await s.commit()
         yield s
     await engine.dispose()

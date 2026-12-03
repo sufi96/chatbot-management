@@ -60,7 +60,7 @@ async def session():
 async def test_server_history_reads_the_records_and_ignores_the_browser(session):
     from datetime import datetime, timedelta
     start = datetime(2026, 10, 1, 9, 0, 0)
-    session.add(ChatConversation(id="c1", bot_id="b1", session_id="s1"))
+    session.add(ChatConversation(id="c1", bot_id="b1", session_id="sess_00000000-0000-4000-8000-000000000001"))
     for n, (sender, text) in enumerate([("user", "How much is the X200?"),
                                         ("assistant", "RM 399."),
                                         ("user", "and the warranty?")]):

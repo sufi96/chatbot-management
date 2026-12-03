@@ -212,7 +212,7 @@ async def test_a_visitor_who_leaves_mid_hold_still_has_the_answer_saved(factory,
     async def visitor():
         async with factory() as session:
             response = await chat.chat_stream(
-                chat.ChatStreamRequest(bot_id="bot_1", session_id="s1", message="hello", history=[]),
+                chat.ChatStreamRequest(bot_id="bot_1", session_id="sess_00000000-0000-4000-8000-000000000001", message="hello", history=[]),
                 FakeRequest(), session)
             async for chunk in response.body_iterator:
                 sent.append(chunk)

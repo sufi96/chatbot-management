@@ -154,7 +154,7 @@ from database import (BotConnectorTool, ChatConversation, Connector, ConnectorTo
                       get_db)
 
 
-async def waiting_action(factory, created=None, session_id="s1", status="awaiting_confirm"):
+async def waiting_action(factory, created=None, session_id="sess_00000000-0000-4000-8000-000000000001", status="awaiting_confirm"):
     await update_bot(factory, agentic_enabled=True)
     async with factory() as s:
         s.add(Connector(id="con_1", system_id="sys_1", name="Tickets API", base_url="https://t.test"))
@@ -168,7 +168,7 @@ async def waiting_action(factory, created=None, session_id="s1", status="awaitin
         await s.commit()
 
 
-async def decide(factory, decision="confirm", session_id="s1", action_id="act_1"):
+async def decide(factory, decision="confirm", session_id="sess_00000000-0000-4000-8000-000000000001", action_id="act_1"):
     app = FastAPI()
     app.include_router(chat.router)
 
@@ -218,7 +218,7 @@ async def test_another_sessions_action_is_not_found(factory, monkeypatch):
     await waiting_action(factory)
     calls = counting_call(monkeypatch)
 
-    response = await decide(factory, session_id="someone-else")
+    response = await decide(factory, session_id="sess_00000000-0000-4000-8000-0000000000ee")
 
     assert response.status_code == 404
     assert calls == []
@@ -423,7 +423,7 @@ async def post_traced(factory, message, token):
     app.dependency_overrides[get_db] = session
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         response = await client.post("/api/v1/chat/stream", json={
-            "bot_id": "bot_1", "session_id": "s1", "message": message, "history": [], "trace_token": token})
+            "bot_id": "bot_1", "session_id": "sess_00000000-0000-4000-8000-000000000001", "message": message, "history": [], "trace_token": token})
     return [json.loads(l[6:]) for l in response.text.splitlines() if l.startswith("data: ") and l != "data: [DONE]"]
 
 

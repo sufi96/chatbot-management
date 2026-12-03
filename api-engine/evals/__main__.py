@@ -12,6 +12,7 @@ import argparse
 import asyncio
 import json
 import sys
+import uuid
 from datetime import datetime
 from pathlib import Path
 
@@ -78,7 +79,7 @@ async def run(args: argparse.Namespace) -> int:
     # the timings would measure the evaluation rather than the bot.
     results: list[Result] = []
     for number, case in enumerate(eval_set.cases, start=1):
-        session_id = f"eval-{eval_set.name}-{started}-{case.id}"[:SESSION_CHARS]
+        session_id = f"eval-{uuid.uuid4().hex}-{eval_set.name}-{started}-{case.id}"[:SESSION_CHARS]
         observed = await ask(args.engine, eval_set.bot_id, case, session_id,
                              admin_token=app_settings.ADMIN_API_TOKEN)
         judgement = (await judge(case, observed.answer, endpoint[0], endpoint[1], args.judge_model)

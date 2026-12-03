@@ -1,20 +1,24 @@
 services:
-  # PostgreSQL Database
+  # PostgreSQL 18 with pgvector. The plain postgres image has no pgvector.
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg18
     container_name: chatbot_postgres
     restart: unless-stopped
     environment:
       POSTGRES_DB: chatbot_hub
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (see .env.example)}
-    ports:
-      - "5432:5432"
+    # No ports: only the engine and the portal reach it, over the compose
+    # network. To reach it from the host in development, add
+    #   ports: ["127.0.0.1:5432:5432"]
+    # in a docker-compose.override.yml, bound to loopback, never 0.0.0.0.
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      # PostgreSQL 18 images keep data under /var/lib/postgresql/18/docker;
+      # mount the parent so a major upgrade can sit beside it.
+      - pgdata:/var/lib/postgresql
       - ./docker/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d chatbot_hub"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -29,16 +33,29 @@ services:
     ports:
       - "8000:8000"
     environment:
-      - DATABASE_URL=postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (see .env.example)}@postgres:5432/chatbot_hub
-      - PORT=8000
-      - HOST=0.0.0.0
+      APP_ENV: production
+      DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/chatbot_hub
+      USE_SQLITE_FALLBACK: "false"
+      PORT: "8000"
+      HOST: 0.0.0.0
+      # What the portal sends this way, and what this sends the portal.
+      ADMIN_API_TOKEN: ${ENGINE_ADMIN_TOKEN:?set ENGINE_ADMIN_TOKEN in .env}
+      PORTAL_INTERNAL_TOKEN: ${PORTAL_INTERNAL_TOKEN:?set PORTAL_INTERNAL_TOKEN in .env}
+      PORTAL_BASE_URL: http://admin-laravel
+      # The console as a browser sees it, for the console assistant's origin check.
+      CONSOLE_ORIGIN: ${CONSOLE_ORIGIN:-http://localhost:8080}
+      # The portal's uploads, read from disk for indexing.
+      UPLOAD_ROOT: /uploads
+      FILE_STORAGE_ROOT: /chat-files
     depends_on:
       postgres:
         condition: service_healthy
     volumes:
       - ./widget:/widget:ro
+      - uploads:/uploads:ro
+      - chat-files:/chat-files
 
-  # Laravel 13 Admin Management Portal
+  # Laravel 13 Admin Management Portal. Migrates the schema on start.
   admin-laravel:
     build:
       context: ./admin-laravel
@@ -48,16 +65,30 @@ services:
     ports:
       - "8080:80"
     environment:
-      - DB_CONNECTION=pgsql
-      - DB_HOST=postgres
-      - DB_PORT=5432
-      - DB_DATABASE=chatbot_hub
-      - DB_USERNAME=postgres
-      - DB_PASSWORD=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (see .env.example)}
-      - API_HOST_URL=http://localhost:8000
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_KEY: ${APP_KEY:?set APP_KEY in .env}
+      APP_URL: ${CONSOLE_ORIGIN:-http://localhost:8080}
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_DATABASE: chatbot_hub
+      DB_USERNAME: postgres
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      # Server to server: the engine by its compose name, not localhost, which
+      # inside this container is the portal itself.
+      ENGINE_BASE_URL: http://api-engine:8000
+      ENGINE_ADMIN_TOKEN: ${ENGINE_ADMIN_TOKEN:?set ENGINE_ADMIN_TOKEN in .env}
+      PORTAL_INTERNAL_TOKEN: ${PORTAL_INTERNAL_TOKEN:?set PORTAL_INTERNAL_TOKEN in .env}
+      # Browser to engine: the address a visitor's browser loads the widget from.
+      API_HOST_URL: ${ENGINE_PUBLIC_URL:-http://localhost:8000}
     depends_on:
       postgres:
         condition: service_healthy
+    volumes:
+      - uploads:/var/www/html/storage/app/public
 
 volumes:
   pgdata:
+  uploads:
+  chat-files:

@@ -1,0 +1,17 @@
+# Never in the image: secrets, local databases, dependencies installed for
+# this machine (the build runs composer), logs and caches.
+.env
+.env.*
+!.env.example
+vendor
+node_modules
+database/*.sqlite
+storage/logs/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/app/public/*
+public/storage
+bootstrap/cache/*.php
+.phpunit.cache
+tests

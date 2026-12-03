@@ -138,11 +138,12 @@ Then set `DB_CONNECTION=pgsql` and the `DB_*` values in `admin-laravel/.env`,
 `php artisan migrate --seed`. Details are in
 [README](README.md) → *Database Options*.
 
-> **Known issue with the root `docker-compose.yml`:** it uses
-> `postgres:16-alpine`, which has no pgvector, so the knowledge-base
-> migration (`CREATE EXTENSION vector`) fails there. Use a pgvector image
-> (e.g. `pgvector/pgvector:pg17`) until that file is updated. It also needs
-> `POSTGRES_PASSWORD` in `./.env` (copy `.env.example`).
+> **The root `docker-compose.yml`** runs PostgreSQL 18 with pgvector
+> (`pgvector/pgvector:pg18`), the engine and the portal. Copy `.env.example` to
+> `./.env` and fill in `POSTGRES_PASSWORD`, `APP_KEY`, `ENGINE_ADMIN_TOKEN` and
+> `PORTAL_INTERNAL_TOKEN`; compose refuses to start without them. The portal
+> migrates the schema when it starts, and the engine waits for it. PostgreSQL
+> is not published to the host.
 
 ### 4.5 A model provider
 
@@ -274,7 +275,7 @@ All `.env` files are gitignored. Each has a `.env.example` with secrets left bla
 |---|---|---|
 | `admin-laravel/.env` | App key, database, engine URL, shared secret | Start scripts |
 | `api-engine/.env` | Database URL, portal URL, shared secret | Start scripts |
-| `.env` (root) | `POSTGRES_PASSWORD` for the root `docker-compose.yml` | You |
+| `.env` (root) | `POSTGRES_PASSWORD`, `APP_KEY` and both shared secrets for the root `docker-compose.yml` | You |
 | `deploy/sparks/.env` | vLLM image, model names, API key | You, on each Spark |
 | TTS: `TTS_API_KEY` (environment variable) | Optional key for the TTS server | You |
 | `tts-server/data/settings.json` | TTS voices and engine choices (from its settings page) | The TTS server |

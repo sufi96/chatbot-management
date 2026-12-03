@@ -47,11 +47,13 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# Enable CORS for widget embedding across client domains
+# Any page may load the widget; which pages a bot answers is the workspace
+# allowlist's job (check_origin). No cookies: the widget sends none, and
+# credentials with a wildcard origin would let any page ride a visitor's.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=settings.CORS_ORIGINS,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -153,7 +155,9 @@ if __name__ == "__main__":
     import uvicorn
     uvicorn.run(
         "main:app", 
-        host=settings.API_HOST, 
-        port=settings.API_PORT, 
-        reload=True
+        host=settings.API_HOST,
+        port=settings.API_PORT,
+        # Reload only on a developer's machine; production runs the uvicorn
+        # command in the Dockerfile, not this.
+        reload=settings.APP_ENV.lower() in ("development", "dev", "local"),
     )

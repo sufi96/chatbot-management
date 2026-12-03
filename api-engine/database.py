@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 from typing import AsyncGenerator
-from sqlalchemy import Column, String, Text, Integer, Float, DateTime, ForeignKey, select, Boolean, JSON
+from sqlalchemy import Column, String, Text, Integer, Float, DateTime, ForeignKey, select, Boolean, JSON, inspect
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import declarative_base, relationship
 from config import settings
@@ -740,50 +740,17 @@ async def init_db():
 
     async_session_factory = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)
 
-    # Auto-create tables if they don't exist
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+    # Laravel's migrations own the schema and its seeders the first workspace.
+    # The engine creates nothing: a second owner would drift from the first.
+    async with engine.connect() as conn:
+        tables = set(await conn.run_sync(lambda c: inspect(c).get_table_names()))
+    missing = sorted(t for t in ("systems", "bot_profiles", "chat_conversations", "kb_sources")
+                     if t not in tables)
+    if missing:
+        raise RuntimeError(
+            f"The database has no {', '.join(missing)} table. Laravel owns the schema: "
+            f"run `php artisan migrate --seed` in admin-laravel, then start the engine.")
 
-    # Seed default data if empty
-    async with async_session_factory() as session:
-        result = await session.execute(select(System).limit(1))
-        existing_sys = result.scalars().first()
-        if not existing_sys:
-            default_sys = System(
-                id="sys_default_01",
-                name="Default Workspace",
-                description="Primary workspace for web applications",
-                allowed_origins="*"
-            )
-            session.add(default_sys)
-            await session.flush()
-
-            default_provider = AiProvider(
-                id="aip_default_local",
-                system_id=default_sys.id,
-                name="Local Ollama",
-                base_url="http://localhost:11434/v1",
-                api_key="",
-            )
-            session.add(default_provider)
-            await session.flush()
-
-            default_bot = BotProfile(
-                id="bot_demo_default",
-                system_id=default_sys.id,
-                name="Customer Support Bot",
-                system_prompt="You are a polite, helpful and concise AI assistant for customer service.",
-                provider_id=default_provider.id,
-                model_name="llama3.2",
-                widget_title="Support Assistant",
-                widget_greeting="Hi there! 👋 How can I help you today?",
-                widget_primary_color="#4F46E5",
-                widget_position="bottom-right",
-                is_active=True
-            )
-            session.add(default_bot)
-            await session.commit()
-            print("[DB] Initialized default system and demo bot profile.")
 
 def provider_endpoint(bot) -> tuple[str, str]:
     """Where this bot's model lives, read through the provider it points at.

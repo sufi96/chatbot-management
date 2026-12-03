@@ -187,6 +187,9 @@ if ($env:SKIP_TTS -eq "1") {
 # ---------------------------------------------------------------
 Write-Host "[5/6] Launching services..." -ForegroundColor Yellow
 Write-Host "      A console window opens per service. Leave them be." -ForegroundColor Gray
+# A developer machine: the engine may fall back to SQLite when PostgreSQL is
+# not running. Production leaves APP_ENV unset and fails fast instead.
+$env:APP_ENV = "development"
 $ApiProcess = Start-Process -FilePath $PythonExe -ArgumentList "-m uvicorn main:app --host 127.0.0.1 --port 8000 --reload" -WorkingDirectory $ApiDir -PassThru
 $PhpProcess = Start-Process -FilePath "php" -ArgumentList "artisan serve --host=127.0.0.1 --port=8080" -WorkingDirectory $LaravelDir -PassThru
 # No --reload: a reload would drop the loaded voice models.

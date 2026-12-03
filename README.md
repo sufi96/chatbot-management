@@ -497,8 +497,9 @@ Switch drivers in Admin Settings, then rebuild the index.
 3. In `api-engine/.env`:
    ```env
    DATABASE_URL=postgresql+asyncpg://postgres:your_password@127.0.0.1:5432/chatbot_management
-   USE_SQLITE_FALLBACK=False
    ```
+   The engine falls back to SQLite only when `APP_ENV=development` (the dev start
+   scripts set it). Anywhere else an unreachable PostgreSQL stops it.
 4. Run migrations:
    ```bash
    cd admin-laravel

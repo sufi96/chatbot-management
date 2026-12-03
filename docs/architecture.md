@@ -695,9 +695,16 @@ model change, a dimension change, or a chunking change.
 **Retrieval failure never breaks a chat.** The whole retrieval block is wrapped;
 on any error the bot answers without context and the reason is logged.
 
-**The SQLite fallback is loud.** If Postgres is unreachable the engine falls back
-to SQLite, prints a banner, and reports `database` and `degraded` on `/health`.
-A silent fallback would look like a healthy service returning bad answers.
+**The SQLite fallback is for development only.** With `APP_ENV=development` (the
+dev start scripts set it), an unreachable Postgres sends the engine to SQLite
+with a banner, and `/health` reports `degraded`. Anywhere else the engine stops:
+a fallback in production would serve stale bots and write conversations where
+the admin cannot see them. `USE_SQLITE_FALLBACK` overrides either way.
+
+**Laravel owns the schema.** Its migrations create every table and its seeder
+the first workspace. The engine creates and seeds nothing; started on a
+database with no schema, it stops and says to run `php artisan migrate --seed`.
+`docker/init.sql` only enables pgvector, which needs a superuser.
 
 **A vector from the wrong model is ignored.** Searches filter on
 `embedding_model`, so a half-finished re-index cannot mix vector spaces.

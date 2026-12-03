@@ -1,5 +1,14 @@
 import os
+from typing import Optional
+
+from pydantic import model_validator
 from pydantic_settings import BaseSettings
+
+def sqlite_fallback_default(app_env: str) -> bool:
+    """Falling back to SQLite is for a developer's machine. Anywhere else an
+    unreachable PostgreSQL must stop the engine, not send it to a stale file."""
+    return (app_env or "").lower() in ("development", "dev", "local")
+
 
 class Settings(BaseSettings):
     # Default to PostgreSQL, with fallback to SQLite for local development
@@ -8,8 +17,6 @@ class Settings(BaseSettings):
         "postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/chatbot_hub"
     )
     SQLITE_FALLBACK_URL: str = f"sqlite+aiosqlite:///{os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'admin-laravel', 'database', 'database.sqlite')).replace(os.sep, '/')}"
-    # Set USE_SQLITE_FALLBACK=false once PostgreSQL holds the real data, so an
-    # unreachable database fails loudly instead of quietly serving a stale file.
     # Laravel stores uploads on its public disk; the engine reads them from
     # disk rather than over HTTP, so it needs the same directory.
     UPLOAD_ROOT: str = os.path.abspath(os.path.join(
@@ -30,7 +37,10 @@ class Settings(BaseSettings):
     CLAMAV_HOST: str = os.getenv("CLAMAV_HOST", "")
     CLAMAV_PORT: int = int(os.getenv("CLAMAV_PORT", "3310"))
 
-    USE_SQLITE_FALLBACK: bool = os.getenv("USE_SQLITE_FALLBACK", "true").lower() not in ("0", "false", "no")
+    # development or production. Only development may fall back to SQLite.
+    APP_ENV: str = os.getenv("APP_ENV", "production")
+    # Unset, it follows APP_ENV; see the validator below.
+    USE_SQLITE_FALLBACK: Optional[bool] = None
     
     # Limits on the public chat routes, per engine process; see ratelimit.py.
     # 0 turns a limit off. Requests carrying the admin token are not counted.
@@ -59,6 +69,12 @@ class Settings(BaseSettings):
     
     CORS_ORIGINS: list[str] = ["*"]
     
+    @model_validator(mode="after")
+    def _fallback_follows_the_environment(self):
+        if self.USE_SQLITE_FALLBACK is None:
+            self.USE_SQLITE_FALLBACK = sqlite_fallback_default(self.APP_ENV)
+        return self
+
     class Config:
         env_file = ".env"
         extra = "allow"

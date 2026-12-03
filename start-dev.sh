@@ -130,7 +130,8 @@ fi
 # ---------------------------------------------------------------
 say "[5/6] Launching services..."
 trap 'trap - EXIT INT TERM HUP; echo; say "Stopping services..."; kill 0 2>/dev/null' EXIT INT TERM HUP
-(cd "$API" && exec "$PY" -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload) &
+# A developer machine: the engine may fall back to SQLite. Production fails fast.
+(cd "$API" && APP_ENV=development exec "$PY" -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload) &
 API_PID=$!
 (cd "$PORTAL" && exec php artisan serve --host=127.0.0.1 --port=8080) &
 PHP_PID=$!

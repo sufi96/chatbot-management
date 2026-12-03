@@ -21,7 +21,8 @@ _CONTEXT = {name: contextvars.ContextVar(name, default=None)
             for name in ("request_id", "session_id", "bot_id")}
 
 # Attributes every LogRecord has; anything else on a record is an extra field.
-_STANDARD = set(vars(logging.LogRecord("", 0, "", 0, "", (), None))) | {"message", "asctime"}
+# color_message is uvicorn's copy of the message with terminal colours in it.
+_STANDARD = set(vars(logging.LogRecord("", 0, "", 0, "", (), None))) | {"message", "asctime", "color_message"}
 
 _SAFE_ID = re.compile(r"^[A-Za-z0-9._:-]{8,128}$")
 

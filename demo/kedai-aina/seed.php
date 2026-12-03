@@ -28,8 +28,11 @@ $app = require $portal . '/bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
 const SYSTEM_ID = 'sys_default_01';
-const PROVIDER_ID = 'aip_yRaQTLrrYOsX';   // Laptop vLLM - 8GB VRAM
-const MODEL = 'qwen3.5-4b';
+// The provider and model the bot answers with. Defaults to the laptop vLLM;
+// on a machine with only Ollama:
+//   DEMO_PROVIDER=aip_demo_local DEMO_MODEL=qwen3:8b php demo/kedai-aina/seed.php
+define('PROVIDER_ID', getenv('DEMO_PROVIDER') ?: 'aip_yRaQTLrrYOsX');   // Laptop vLLM - 8GB VRAM
+define('MODEL', getenv('DEMO_MODEL') ?: 'qwen3.5-4b');
 
 // The shop's own database, rebuilt so its rows match what the evaluation set expects.
 $shopPath = __DIR__ . DIRECTORY_SEPARATOR . 'shop.sqlite';

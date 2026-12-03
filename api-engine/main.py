@@ -36,6 +36,8 @@ async def lifespan(app: FastAPI):
     finally:
         sweeper.cancel()
         await jobs.queue.stop()
+        import http_pool
+        await http_pool.close()
     # Shutdown
     print("[Engine] Shutting down...")
 

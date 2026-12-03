@@ -1,5 +1,7 @@
 import json
 import httpx
+
+import http_pool
 from typing import AsyncGenerator, List, Dict, Any
 
 from reasoning import ReasoningSplitter
@@ -114,7 +116,7 @@ class LLMAdapter:
 
         client_timeout = httpx.Timeout(connect=10.0, read=60.0, write=10.0, pool=10.0)
         try:
-            async with httpx.AsyncClient(timeout=client_timeout, transport=transport) as client:
+            async with http_pool.client(timeout=client_timeout, transport=transport) as client:
                 while True:
                     reported_model = None
                     usage = None
@@ -239,7 +241,7 @@ class LLMAdapter:
         endpoint = cls._normalize_endpoint(base_url)
 
         try:
-            async with httpx.AsyncClient(timeout=30.0, transport=transport) as client:
+            async with http_pool.client(timeout=30.0, transport=transport) as client:
                 while True:
                     response = await client.post(endpoint, headers=headers, json=payload)
 
@@ -303,7 +305,7 @@ class LLMAdapter:
         endpoint = cls._normalize_endpoint(base_url)
 
         try:
-            async with httpx.AsyncClient(timeout=30.0, transport=transport) as client:
+            async with http_pool.client(timeout=30.0, transport=transport) as client:
                 while True:
                     response = await client.post(endpoint, headers=headers, json=payload)
                     refused = [key for key in ("chat_template_kwargs", "reasoning_effort")
@@ -365,7 +367,7 @@ class LLMAdapter:
         last_error = ""
         client_timeout = httpx.Timeout(connect=6.0, read=15.0, write=6.0, pool=6.0)
 
-        async with httpx.AsyncClient(timeout=client_timeout) as client:
+        async with http_pool.client(timeout=client_timeout) as client:
             for url in unique_candidates:
                 try:
                     res = await client.get(url, headers=headers)
@@ -446,7 +448,7 @@ class LLMAdapter:
         # Generous 60s timeout for cold model weights loading in Ollama/vLLM
         client_timeout = httpx.Timeout(connect=10.0, read=60.0, write=10.0, pool=10.0)
         try:
-            async with httpx.AsyncClient(timeout=client_timeout, transport=transport) as client:
+            async with http_pool.client(timeout=client_timeout, transport=transport) as client:
                 res = await client.post(endpoint, headers=headers, json=payload)
                 if res.status_code == 200:
                     return {"success": True, "message": f"Connection successful! Model '{model_name}' responded."}

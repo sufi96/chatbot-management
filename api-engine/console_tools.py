@@ -15,6 +15,8 @@ from types import SimpleNamespace
 
 import httpx
 
+import http_pool
+
 import agent
 from config import settings as app_settings
 from connectors.rest import CallResult
@@ -37,7 +39,7 @@ class Console:
 
 
 async def _post(path: str, payload: dict, transport=None) -> httpx.Response:
-    async with httpx.AsyncClient(timeout=TIMEOUT, transport=transport) as client:
+    async with http_pool.client(timeout=TIMEOUT, transport=transport) as client:
         return await client.post(
             app_settings.PORTAL_BASE_URL.rstrip("/") + path, json=payload,
             headers={"X-Portal-Token": app_settings.PORTAL_INTERNAL_TOKEN, "Accept": "application/json"})

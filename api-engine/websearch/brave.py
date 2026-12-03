@@ -5,6 +5,8 @@ on snippets.
 """
 import httpx
 
+import http_pool
+
 from websearch.result import SearchResult
 
 ENDPOINT = "https://api.search.brave.com/res/v1/web/search"
@@ -20,7 +22,7 @@ async def search(query, count, country=None, api_key="", transport=None):
     if api_key:
         headers["X-Subscription-Token"] = api_key
 
-    async with httpx.AsyncClient(timeout=TIMEOUT, transport=transport) as client:
+    async with http_pool.client(timeout=TIMEOUT, transport=transport) as client:
         response = await client.get(ENDPOINT, params=params, headers=headers)
         response.raise_for_status()
         data = response.json()

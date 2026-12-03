@@ -14,6 +14,8 @@ import math
 
 import httpx
 
+import http_pool
+
 TIMEOUT = httpx.Timeout(120.0, connect=10.0)
 
 
@@ -43,7 +45,7 @@ class EmbeddingClient:
         if self.dimensions:
             body["dimensions"] = self.dimensions
 
-        async with httpx.AsyncClient(timeout=TIMEOUT, transport=transport) as client:
+        async with http_pool.client(timeout=TIMEOUT, transport=transport) as client:
             response = await client.post(f"{self.base_url}/embeddings", headers=headers, json=body)
 
             # vLLM refuses dimensions for a model that cannot shorten its
@@ -82,7 +84,7 @@ class EmbeddingClient:
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
 
-        async with httpx.AsyncClient(timeout=TIMEOUT, transport=transport) as client:
+        async with http_pool.client(timeout=TIMEOUT, transport=transport) as client:
             response = await client.get(f"{self.base_url}/models", headers=headers)
             response.raise_for_status()
             payload = response.json()

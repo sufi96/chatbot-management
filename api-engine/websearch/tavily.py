@@ -5,6 +5,8 @@ the pages behind the results.
 """
 import httpx
 
+import http_pool
+
 from websearch.result import SearchResult
 
 ENDPOINT = "https://api.tavily.com/search"
@@ -31,7 +33,7 @@ async def search(query, count, country=None, api_key="", transport=None):
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
 
-    async with httpx.AsyncClient(timeout=TIMEOUT, transport=transport) as client:
+    async with http_pool.client(timeout=TIMEOUT, transport=transport) as client:
         response = await client.post(ENDPOINT, json=body, headers=headers)
         response.raise_for_status()
         data = response.json()

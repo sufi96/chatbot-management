@@ -18,6 +18,8 @@ import re
 from pathlib import Path
 
 import httpx
+
+import http_pool
 import pypdfium2 as pdfium
 from PIL import Image
 
@@ -132,7 +134,7 @@ class VisionClient:
             "chat_template_kwargs": {"enable_thinking": False},
         }
 
-        async with httpx.AsyncClient(timeout=TIMEOUT, transport=transport) as client:
+        async with http_pool.client(timeout=TIMEOUT, transport=transport) as client:
             while True:
                 response = await client.post(f"{self.base_url}/chat/completions",
                                              headers=headers, json=payload)

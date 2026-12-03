@@ -9,6 +9,8 @@ come back as a complaint the caller turns into a fall-through.
 """
 import httpx
 
+import http_pool
+
 from dbquery.result import QueryResult
 
 
@@ -28,7 +30,7 @@ async def run_query(base_url: str, token: str, connection_id: str, sql: str,
     budget = timeout + 5
 
     try:
-        async with httpx.AsyncClient(timeout=budget, transport=transport) as client:
+        async with http_pool.client(timeout=budget, transport=transport) as client:
             response = await client.post(
                 endpoint, json=payload,
                 headers={"X-Portal-Token": token, "Accept": "application/json"})

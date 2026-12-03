@@ -27,6 +27,8 @@ from xml.sax.saxutils import escape
 
 import httpx
 
+import http_pool
+
 SLOTS = ("en_female", "en_male", "ms_female", "ms_male")
 ENGINES = ("browser", "server", "azure")
 LISTEN_ENGINES = ("browser", "server")
@@ -135,7 +137,7 @@ def _where(engine: str, settings: dict) -> str:
 
 
 async def _ask_engine(engine, settings, slot, voice, text, rate, transport):
-    async with httpx.AsyncClient(timeout=TIMEOUT, transport=transport) as client:
+    async with http_pool.client(timeout=TIMEOUT, transport=transport) as client:
         if engine == "azure":
             region = (settings.get("azure_speech_region") or "").strip()
             key = (settings.get("azure_speech_key") or "").strip()
@@ -175,7 +177,7 @@ async def server_voices(base_url: str, api_key: str = "", transport=None) -> lis
         raise SpeechError("The speech server has no base URL.")
     headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(8.0, connect=3.0), transport=transport) as client:
+        async with http_pool.client(timeout=httpx.Timeout(8.0, connect=3.0), transport=transport) as client:
             response = await client.get(f"{base}/audio/voices", headers=headers)
     except httpx.HTTPError:
         raise SpeechError(f"Could not reach the speech server at {base}. Is it running?")
@@ -221,7 +223,7 @@ async def transcribe(settings: dict, audio: bytes, filename: str, content_type: 
     if language in ("en", "ms"):
         data["language"] = language
 
-    async with httpx.AsyncClient(timeout=TIMEOUT, transport=transport) as client:
+    async with http_pool.client(timeout=TIMEOUT, transport=transport) as client:
         response = await client.post(f"{base}/audio/transcriptions", headers=headers, data=data,
                                      files={"file": (filename or "speech.webm", audio,
                                                      content_type or "audio/webm")})

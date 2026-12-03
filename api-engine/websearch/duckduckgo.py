@@ -10,6 +10,8 @@ Expect rate limiting under real traffic. That is why the provider is a setting.
 import urllib.parse
 
 import httpx
+
+import http_pool
 from bs4 import BeautifulSoup
 
 from websearch.result import SearchResult
@@ -64,7 +66,7 @@ async def search(query, count, country=None, api_key="", transport=None):
     if region:
         form["kl"] = region
 
-    async with httpx.AsyncClient(timeout=TIMEOUT, transport=transport) as client:
+    async with http_pool.client(timeout=TIMEOUT, transport=transport) as client:
         response = await client.post(ENDPOINT, data=form,
                                      headers={"User-Agent": USER_AGENT})
         response.raise_for_status()

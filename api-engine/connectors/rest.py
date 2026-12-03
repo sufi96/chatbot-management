@@ -15,6 +15,8 @@ from urllib.parse import quote
 
 import httpx
 
+import http_pool
+
 TIMEOUT = 15.0
 MAX_CHARS = 8000
 
@@ -112,7 +114,7 @@ async def call(connector, tool, arguments: dict, transport=None) -> CallResult:
     url = connector.base_url.rstrip("/") + "/" + path.lstrip("/")
 
     try:
-        async with httpx.AsyncClient(timeout=TIMEOUT, transport=transport) as client:
+        async with http_pool.client(timeout=TIMEOUT, transport=transport) as client:
             response = await client.request(
                 tool.method.upper(), url, params=query or None, headers=headers, auth=auth,
                 **({"json": body} if body is not None else {}))
@@ -141,7 +143,7 @@ async def ping(base_url: str, auth_type: str, auth_header, auth_secret, transpor
     headers, auth = _auth(auth_type, auth_header, auth_secret)
 
     try:
-        async with httpx.AsyncClient(timeout=TIMEOUT, transport=transport) as client:
+        async with http_pool.client(timeout=TIMEOUT, transport=transport) as client:
             response = await client.get(base_url, headers=headers, auth=auth)
     except httpx.TimeoutException:
         return {"success": False, "message": f"{base_url} did not answer within {int(TIMEOUT)} seconds."}

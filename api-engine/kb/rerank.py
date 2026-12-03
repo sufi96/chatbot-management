@@ -13,6 +13,8 @@ import math
 
 import httpx
 
+import http_pool
+
 import roles
 
 TIMEOUT = httpx.Timeout(30.0, connect=5.0)
@@ -51,7 +53,7 @@ class RerankClient:
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
 
-        async with httpx.AsyncClient(timeout=TIMEOUT, transport=transport) as client:
+        async with http_pool.client(timeout=TIMEOUT, transport=transport) as client:
             response = await client.post(
                 f"{self.base_url}/rerank",
                 headers=headers,

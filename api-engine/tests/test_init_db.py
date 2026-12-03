@@ -1,5 +1,6 @@
 """Startup: the engine reads a schema Laravel made, and does not fall back quietly."""
 import pytest
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 import config
@@ -49,3 +50,19 @@ async def test_the_engine_creates_and_seeds_nothing(tmp_path, monkeypatch):
         from sqlalchemy import func, select
         assert (await session.execute(select(func.count()).select_from(database.System))).scalar() == 0
     await database.engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_the_engine_starts_and_stops_on_a_migrated_database(tmp_path, monkeypatch):
+    import main
+    path = tmp_path / "migrated.db"
+    url = f"sqlite+aiosqlite:///{path.as_posix()}"
+    made = create_async_engine(url)
+    async with made.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    await made.dispose()
+    monkeypatch.setattr(database.settings, "DATABASE_URL", url)
+
+    async with main.lifespan(main.app):
+        async with database.async_session_factory() as session:
+            assert (await session.execute(text("SELECT 1"))).scalar() == 1

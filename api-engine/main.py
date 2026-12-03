@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -14,13 +15,15 @@ from database import init_db
 from routers import bot, chat, connectors, files, kb, skills, voice
 import mcp_server
 
+logs.setup(settings.LOG_FORMAT, settings.LOG_LEVEL)
+log = logging.getLogger("engine")
+
 # C⁴ as an MCP server for other AI tools, at /mcp/. Its sessions need its own
 # lifespan running inside the engine's.
 mcp_app = mcp_server.server.http_app(path="/")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: initialize database tables and seed if needed
     log.info("initialising database")
     await init_db()
     log.info("engine ready", extra={"database": database.active_backend})
@@ -36,10 +39,15 @@ async def lifespan(app: FastAPI):
         async with mcp_app.lifespan(app):
             yield
     finally:
+        # Wait for the sweeper to stop: cancelled but left running, it would
+        # wake once more against a closed database.
         sweeper.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await sweeper
         await jobs.queue.stop()
         import http_pool
         await http_pool.close()
+        await database.engine.dispose()
     log.info("engine stopped")
 
 app = FastAPI(

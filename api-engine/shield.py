@@ -17,9 +17,12 @@ Invisible characters are removed from both before anything else. Unicode tag
 characters spell out text no reader sees but a model does, and zero-width
 characters split a phrase so a pattern misses it.
 """
+import logging
 import re
 import unicodedata
 from dataclasses import dataclass
+
+logger = logging.getLogger(__name__)
 
 MODES = ("off", "flag", "block")
 SOURCE_MODES = ("off", "drop")
@@ -106,5 +109,5 @@ def screen_passages(items: list, text_of, settings: dict) -> tuple[list, int]:
     kept = [item for item in items if not detect(text_of(item)).found]
     dropped = len(items) - len(kept)
     if dropped:
-        print(f"[Shield] Dropped {dropped} passage(s) that read as instructions to the model.")
+        logger.warning(f"Dropped {dropped} passage(s) that read as instructions to the model.")
     return kept, dropped

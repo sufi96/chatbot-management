@@ -69,10 +69,17 @@ class Settings(BaseSettings):
     
     CORS_ORIGINS: list[str] = ["*"]
     
+    # json (one object a line, for a SIEM) or text. Unset, it follows APP_ENV.
+    LOG_FORMAT: Optional[str] = None
+    LOG_LEVEL: str = "INFO"
+
     @model_validator(mode="after")
-    def _fallback_follows_the_environment(self):
+    def _defaults_follow_the_environment(self):
+        development = sqlite_fallback_default(self.APP_ENV)
         if self.USE_SQLITE_FALLBACK is None:
-            self.USE_SQLITE_FALLBACK = sqlite_fallback_default(self.APP_ENV)
+            self.USE_SQLITE_FALLBACK = development
+        if not self.LOG_FORMAT:
+            self.LOG_FORMAT = "text" if development else "json"
         return self
 
     class Config:

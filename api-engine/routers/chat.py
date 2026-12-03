@@ -1,3 +1,4 @@
+import logging
 import asyncio
 import json
 import time
@@ -16,6 +17,7 @@ from database import (get_db, get_settings, provider_endpoint, provider_merges_s
                       ChatConversation, ChatMessage, ChatToolCall, BotKbCollection)
 import answer_cache
 import callers
+import logs
 import ratelimit
 from session_ids import SESSION_ID_PATTERN, session_id_ok  # noqa: F401
 import builtin_tools
@@ -37,6 +39,8 @@ from llm_adapter import LLMAdapter
 from reasoning import TranscriptCollector
 from files import material as file_material
 from files import settings as file_settings
+
+logger = logging.getLogger(__name__)
 
 
 router = APIRouter(prefix="/api/v1/chat", tags=["chat"])
@@ -217,7 +221,7 @@ async def save_assistant_message(conv_id: str, **fields) -> None:
                                     sender="assistant", **fields))
             await session.commit()
     except Exception as error:
-        print(f"[Chat Log Error] Could not save assistant response: {error}")
+        logger.warning(f"Could not save assistant response: {error}")
 
 
 def portal_origin_allowed(origin: str, portal_base_url: str) -> bool:
@@ -291,6 +295,8 @@ async def chat_stream(
     """Limits first, then the answer. A visitor's IP and session are counted
     before any work is done, and a bot holds a fixed number of streams open
     at once, so one script cannot take the GPU from everyone else."""
+    # Every log line from here on, the stream included, names this chat.
+    logs.bind(session_id=req.session_id, bot_id=req.bot_id)
     exempt = callers.exempt(request)
     slot = None
     if not exempt:
@@ -487,7 +493,7 @@ async def answer_stream(req: ChatStreamRequest, request: Request, db: AsyncSessi
                 cached = await answer_cache.lookup(db, bot, query_vector,
                                                    engine_settings["embedding_model"])
             except Exception as error:
-                print(f"[Cache] Lookup failed, answering as usual: {error}")
+                logger.warning(f"Answer cache lookup failed, answering as usual: {error}")
                 cached = None
 
             if cached:
@@ -684,7 +690,7 @@ async def answer_stream(req: ChatStreamRequest, request: Request, db: AsyncSessi
                                                                 message_id=answer_id, scan_status="not_scanned")
                         yield f"data: {json.dumps({'type': 'file', **files_router.meta(row, req.session_id)})}\n\n"
                     except Exception as error:
-                        print(f"[Files] Did not pass on {handed.name} from {record.name}: {error}")
+                        logger.warning(f"Did not pass on {handed.name} from {record.name}: {error}")
             asked =next((c for c in tool_log if c.name == builtin_tools.MAKE_FILE and c.status == "ran"), None)
             fmt = str((asked.arguments or {}).get("format") or "").lower() if asked else ""
             if fmt in file_rules.out_formats:
@@ -697,7 +703,7 @@ async def answer_stream(req: ChatStreamRequest, request: Request, db: AsyncSessi
                             str((asked.arguments or {}).get("title") or "") or None)
                     yield f"data: {json.dumps({'type': 'file', **files_router.meta(row, req.session_id)})}\n\n"
                 except Exception as error:
-                    print(f"[Files] Could not make the file make_file asked for: {error}")
+                    logger.warning(f"Could not make the file make_file asked for: {error}")
             yield f"data: {json.dumps({'type': 'answer', 'id': answer_id, 'formats': list(file_rules.out_formats)})}\n\n"
 
         transcript = TranscriptCollector()
@@ -808,7 +814,7 @@ async def answer_stream(req: ChatStreamRequest, request: Request, db: AsyncSessi
                             engine_settings["embedding_model"], full_text,
                             found.citations, found.kind)
                 except Exception as error:
-                    print(f"[Cache] Could not keep the answer: {error}")
+                    logger.warning(f"Could not cache the answer: {error}")
 
         # Sent before the tokens so the widget can name its sources. An older
         # widget ignores an event type it does not know. A web source carries
@@ -903,7 +909,7 @@ async def answer_stream(req: ChatStreamRequest, request: Request, db: AsyncSessi
                     before = (outgoing or {}).get("content") if outgoing else None
                     if before:
                         transcript.observe({"content": before})
-                    print("[Leak] The answer repeated the confidential reference; stopped.")
+                    logger.warning("The answer repeated the confidential reference; stopped.")
                     yield f"data: {json.dumps({'type': 'retract', 'content': guard.refusal_for(bot)})}\n\n"
                     break
                 if outgoing is None:

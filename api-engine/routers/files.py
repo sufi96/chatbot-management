@@ -5,6 +5,7 @@ scanned, read, and stored for the conversation, and its id goes with the next
 chat message. Only a bot with files in switched on takes uploads, and only
 within its limits. See docs/superpowers/specs/2026-11-05-files-in-and-out-design.md.
 """
+import logging
 import hashlib
 import secrets
 import uuid
@@ -23,6 +24,8 @@ from files import settings as file_settings
 from files.settings import IMAGE_TYPES
 from routers.kb import require_admin_token
 from session_ids import SESSION_ID_PATTERN
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/chat/files", tags=["files"])
 
@@ -105,7 +108,7 @@ async def upload(request: Request, bot_id: str = Form(...), session_id: str = Fo
 
     scanned = await scanning.scan(checked.data, app_settings.CLAMAV_HOST, app_settings.CLAMAV_PORT)
     if scanned.status == "infected":
-        print(f"[Files] Refused an upload to {bot.id}: {scanned.name}")
+        logger.warning(f"Refused an upload to {bot.id}: {scanned.name}")
         raise HTTPException(status_code=422, detail="This file was flagged by the virus scan and was not accepted.")
 
     got = await reading.read(checked.data, checked.ext, await get_settings(db), bot)

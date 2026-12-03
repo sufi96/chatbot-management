@@ -19,12 +19,15 @@ question found.
 One model call, by the expand role, before the search. Every failure returns
 nothing, and the search runs on the question alone as it did before.
 """
+import logging
 import json
 import re
 from dataclasses import dataclass, field
 
 import roles
 from llm_adapter import LLMAdapter
+
+logger = logging.getLogger(__name__)
 
 MODES = ("off", "multi_query", "hyde", "both")
 
@@ -131,7 +134,7 @@ async def expand(bot, question: str, settings: dict, complete=None) -> Expansion
     result = parse(raw, mode, question)
     if result.empty:
         if raw:
-            print(f"[Expand] Unusable reply, searching the question alone: {raw[:120]!r}")
+            logger.warning(f"Unusable reply, searching the question alone: {raw[:120]!r}")
         return Expansion()
 
     return Expansion(result.queries, result.passage, endpoint.model)

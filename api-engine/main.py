@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
@@ -8,6 +9,7 @@ from fastapi.responses import FileResponse, Response
 
 from config import settings
 import database
+import logs
 from database import init_db
 from routers import bot, chat, connectors, files, kb, skills, voice
 import mcp_server
@@ -19,9 +21,9 @@ mcp_app = mcp_server.server.http_app(path="/")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup: initialize database tables and seed if needed
-    print("[Engine] Initializing database...")
+    log.info("initialising database")
     await init_db()
-    print("[Engine] FastAPI Streaming Engine is ready.")
+    log.info("engine ready", extra={"database": database.active_backend})
     # Chat files past their bot's retention are deleted hourly.
     from files import retention
     sweeper = asyncio.create_task(retention.run_forever())
@@ -38,8 +40,7 @@ async def lifespan(app: FastAPI):
         await jobs.queue.stop()
         import http_pool
         await http_pool.close()
-    # Shutdown
-    print("[Engine] Shutting down...")
+    log.info("engine stopped")
 
 app = FastAPI(
     title="Chatbot Management - Streaming Engine API",
@@ -50,6 +51,7 @@ app = FastAPI(
 # Any page may load the widget; which pages a bot answers is the workspace
 # allowlist's job (check_origin). No cookies: the widget sends none, and
 # credentials with a wildcard origin would let any page ride a visitor's.
+app.add_middleware(logs.RequestIdMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,

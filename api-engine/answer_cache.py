@@ -21,6 +21,7 @@ it reads is re-indexed and whenever its behaviour is saved (Laravel does the
 latter). The closeness needed is the bot's own setting: 0.95 and above is the
 same question reworded; much lower starts answering a different question.
 """
+import logging
 import json
 import uuid
 from dataclasses import dataclass
@@ -28,6 +29,8 @@ from datetime import datetime, timedelta
 
 import numpy as np
 from sqlalchemy import delete, select, update
+
+logger = logging.getLogger(__name__)
 
 MAX_ROWS_PER_BOT = 500
 CACHEABLE_KINDS = ("documents",)
@@ -129,7 +132,7 @@ async def forget_collection(session, collection_id: str) -> None:
     except Exception as error:
         # Before the migration has run there is no table; indexing goes on.
         await session.rollback()
-        print(f"[Cache] Could not clear cached answers: {error}")
+        logger.warning(f"Could not clear cached answers: {error}")
 
 
 def standalone(decision, earlier_turns: list) -> bool:

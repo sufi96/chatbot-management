@@ -34,6 +34,7 @@ with it, and the input check is a second line: the answer model has its own
 training and the bot its own instructions. The bot guardrail fails closed: an
 operator who wrote "never say X" would rather refuse than risk saying it.
 """
+import logging
 import json
 import re
 from dataclasses import dataclass, replace
@@ -41,6 +42,8 @@ from dataclasses import dataclass, replace
 import roles
 from database import provider_endpoint, provider_merges_system
 from llm_adapter import LLMAdapter
+
+logger = logging.getLogger(__name__)
 
 TEXT_CHARS = 4000
 CATEGORY_CHARS = 60
@@ -277,7 +280,7 @@ async def check(bot, text: str, settings: dict, complete=None, visitor_note: str
 
     verdict = parse(raw)
     if verdict is None:
-        print(f"[Guard] Unusable reply, letting it through: {(raw or '')[:120]!r}")
+        logger.warning(f"Unusable reply, letting it through: {(raw or '')[:120]!r}")
         return Verdict()
 
     result = replace(judged(verdict, rules), ran=True, model=endpoint.model)
@@ -401,12 +404,12 @@ async def check_bot_rules(bot, text: str, rules: tuple[str, ...], side: str,
             max_tokens=60, response_format={"type": "json_object"},
             merge_system=provider_merges_system(bot))
     except Exception as error:
-        print(f"[Guard] Bot rules could not be checked, refusing: {error}")
+        logger.warning(f"Bot rules could not be checked, refusing: {error}")
         return failed
 
     verdict = parse(raw)
     if verdict is None or verdict.labelled:
-        print(f"[Guard] Unusable reply on bot rules, refusing: {(raw or '')[:120]!r}")
+        logger.warning(f"Unusable reply on bot rules, refusing: {(raw or '')[:120]!r}")
         return failed
 
     if verdict.safe:

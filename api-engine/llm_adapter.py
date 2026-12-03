@@ -1,3 +1,4 @@
+import logging
 import json
 import httpx
 
@@ -5,6 +6,8 @@ import http_pool
 from typing import AsyncGenerator, List, Dict, Any
 
 from reasoning import ReasoningSplitter
+
+logger = logging.getLogger(__name__)
 
 def with_instructions(system_prompt: str, user_message: str, merge_system: bool) -> str:
     """The user turn, carrying the instructions when the provider drops system messages.
@@ -262,7 +265,7 @@ class LLMAdapter:
 
             return (body["choices"][0]["message"]["content"] or "").strip()
         except Exception as error:
-            print(f"[LLM] Completion failed, falling through: {error}")
+            logger.warning(f"Completion failed, falling through: {error}")
             return ""
 
     @classmethod
@@ -317,7 +320,7 @@ class LLMAdapter:
                     response.raise_for_status()
                     return response.json()["choices"][0]["message"]
         except Exception as error:
-            print(f"[LLM] Tool call failed, no tools this turn: {error}")
+            logger.warning(f"Tool call failed, no tools this turn: {error}")
             return None
 
     @classmethod

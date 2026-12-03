@@ -4,6 +4,7 @@ Two branches run over the same corpus: dense vectors catch paraphrase, keywords
 catch exact terms such as product codes. Their scores are not comparable, so
 they are merged by rank.
 """
+import logging
 from dataclasses import dataclass
 
 from sqlalchemy import bindparam, text
@@ -16,6 +17,8 @@ from kb.chunking import ABOUT_PREFIX, BREADCRUMB_PREFIX, CONTEXT_PREFIX
 from kb.embedding import client_for
 from kb.fusion import fuse_rankings
 from kb.store import make_store
+
+logger = logging.getLogger(__name__)
 
 HEADER_PREFIXES = (BREADCRUMB_PREFIX, ABOUT_PREFIX, CONTEXT_PREFIX)
 
@@ -252,11 +255,11 @@ async def _rerank(reranker, query, fused, by_id, top_k, floor) -> list[Retrieved
     try:
         ranked = await reranker.rerank(query, [chunk.content for chunk in candidates])
     except Exception as error:
-        print(f"[Rerank] Failed, keeping the fusion order: {error}")
+        logger.warning(f"Rerank failed, keeping the fusion order: {error}")
         return None
 
     if not ranked:
-        print("[Rerank] Returned no scores, keeping the fusion order.")
+        logger.warning("Rerank returned no scores, keeping the fusion order.")
         return None
 
     out: list[RetrievedChunk] = []

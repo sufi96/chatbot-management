@@ -15,10 +15,13 @@ borrows the main model of a bot that reads the collection, as vision does.
 A chunk whose call fails keeps its header lines alone, exactly as with the
 setting off. Indexing never fails for want of context.
 """
+import logging
 import asyncio
 
 import roles
 from llm_adapter import LLMAdapter
+
+logger = logging.getLogger(__name__)
 
 DOCUMENT_CHARS = 8000
 CHUNK_CHARS = 2400
@@ -57,7 +60,7 @@ async def contexts_for(document: str, chunks: list[str], settings: dict, bot,
 
     endpoint = roles.endpoint_for("context", bot, settings)
     if not endpoint.available:
-        print("[Context] Contextual chunks are on but no model is available; indexing without.")
+        logger.warning("Contextual chunks are on but no model is available; indexing without.")
         return ["" for _ in chunks]
 
     complete = complete or LLMAdapter.complete

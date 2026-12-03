@@ -10,6 +10,7 @@ Asked fresh on every message, so a tool the portal gains is in the next
 answer, and a person whose role changed gets their new rights at once.
 Never raises: no token, a bad one or a portal that is down means no tools.
 """
+import logging
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 
@@ -20,6 +21,8 @@ import http_pool
 import agent
 from config import settings as app_settings
 from connectors.rest import CallResult
+
+logger = logging.getLogger(__name__)
 
 CONSOLE = SimpleNamespace(name="C⁴ console")
 
@@ -83,7 +86,7 @@ async def load(token: str | None, transport=None) -> Console:
         response = await _post("/internal/assistant/tools", {"token": token}, transport)
         body = response.json() if response.status_code == 200 else {}
     except Exception as error:
-        print(f"[Console] Could not load the assistant's tools: {error}")
+        logger.warning(f"Could not load the assistant's tools: {error}")
         return Console()
     if not body.get("ok"):
         return Console()

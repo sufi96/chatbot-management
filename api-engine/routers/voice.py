@@ -10,6 +10,7 @@ page on its workspace's allowlist, and text or audio of bounded size. A route
 that would speak any text for anyone is a free text-to-speech service for the
 internet.
 """
+import logging
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
@@ -21,6 +22,8 @@ from database import BotProfile, System, get_db, get_settings
 import ratelimit
 from routers.chat import check_origin
 from routers.kb import require_admin_token
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/voice", tags=["voice"])
 
@@ -58,7 +61,7 @@ async def speak(req: SpeechRequest, request: Request, db: AsyncSession = Depends
     try:
         audio = await speech.synthesize(settings, req.voice, req.text, req.rate)
     except speech.SpeechError as error:
-        print(f"[Voice] Could not speak: {error}")
+        logger.warning(f"Could not speak: {error}")
         raise HTTPException(status_code=502, detail="The voice is not available right now.")
 
     return Response(content=audio.content, media_type=audio.media_type,
@@ -77,7 +80,7 @@ async def transcribe(request: Request, bot_id: str = Form(...), language: str = 
     try:
         text = await speech.transcribe(settings, content, audio.filename, audio.content_type, language)
     except speech.SpeechError as error:
-        print(f"[Voice] Could not transcribe: {error}")
+        logger.warning(f"Could not transcribe: {error}")
         raise HTTPException(status_code=502, detail="Could not make out the recording. Please type instead.")
 
     return {"text": text}

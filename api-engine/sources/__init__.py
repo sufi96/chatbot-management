@@ -6,6 +6,7 @@ predict it, or explain an answer that came from the wrong place. An order can be
 held in a person's head. See
 docs/superpowers/specs/2026-09-14-answer-source-order-design.md section 4.
 """
+import logging
 import asyncio
 import re
 from functools import partial
@@ -13,6 +14,8 @@ from functools import partial
 from sources import attempts as attempt_module
 from sources.order import normalise  # noqa: F401  re-exported for the chat route
 from sources.result import SourceResult
+
+logger = logging.getLogger(__name__)
 
 
 def enabled_for(bot) -> dict[str, bool]:
@@ -84,7 +87,7 @@ async def _try(name, attempts: dict) -> SourceResult | None:
     try:
         result = await attempt()
     except Exception as error:
-        print(f"[Sources] {name} failed, trying the next: {error}")
+        logger.warning(f"{name} failed, trying the next: {error}")
         return None
 
     return result if (result and result.has_content) else None

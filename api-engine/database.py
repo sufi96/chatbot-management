@@ -1,3 +1,4 @@
+import logging
 import uuid
 from datetime import datetime
 from typing import AsyncGenerator
@@ -5,6 +6,8 @@ from sqlalchemy import Column, String, Text, Integer, Float, DateTime, ForeignKe
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import declarative_base, relationship
 from config import settings
+
+logger = logging.getLogger(__name__)
 
 Base = declarative_base()
 
@@ -713,7 +716,7 @@ async def init_db():
             await conn.run_sync(lambda _: None)
         engine = test_engine
         active_backend = "postgresql"
-        print(f"[DB] Successfully connected to PostgreSQL: {settings.DATABASE_URL.split('@')[-1]}")
+        logger.info("connected to PostgreSQL", extra={"database": settings.DATABASE_URL.split('@')[-1]})
     except Exception as e:
         if settings.USE_SQLITE_FALLBACK:
             # Falling back is right on a machine that never had PostgreSQL. It is
@@ -723,18 +726,12 @@ async def init_db():
             # Hence the banner rather than one quiet line.
             engine = create_async_engine(settings.SQLITE_FALLBACK_URL, echo=False)
             active_backend = "sqlite-fallback"
-            print("")
-            print("=" * 72)
-            print("  WARNING: PostgreSQL is unreachable. Running on the SQLite fallback.")
-            print(f"  Reason: {e}")
-            print(f"  File:   {settings.SQLITE_FALLBACK_URL}")
-            print("")
-            print("  If PostgreSQL is your real database, STOP the engine now. That")
-            print("  file is a stale copy: bot changes will not appear and new")
-            print("  conversations will be written where the admin cannot read them.")
-            print("  Set USE_SQLITE_FALLBACK=false to make this a hard failure.")
-            print("=" * 72)
-            print("")
+            logger.warning(
+                "PostgreSQL is unreachable; running on the SQLite fallback. If PostgreSQL "
+                "is your real database, stop the engine now: the file is a stale copy, bot "
+                "changes will not appear and conversations go where the admin cannot read "
+                "them. USE_SQLITE_FALLBACK=false makes this a hard failure.",
+                extra={"reason": str(e), "file": settings.SQLITE_FALLBACK_URL})
         else:
             raise e
 

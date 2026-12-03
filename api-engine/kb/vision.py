@@ -11,6 +11,7 @@ that reads the collection, which the indexer finds. That model may not read
 images; when it fails, the source says whose model it was and what to set. A
 collection no bot reads has nothing to borrow, and says that instead.
 """
+import logging
 import asyncio
 import base64
 import io
@@ -25,6 +26,8 @@ from PIL import Image
 
 import roles
 from kb.extract import extract_file
+
+logger = logging.getLogger(__name__)
 
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
 
@@ -209,7 +212,7 @@ async def read_file(path: Path, settings: dict, make_client=None) -> str:
         raise ValueError(NO_VISION_FOR_SCAN)
 
     if pages > MAX_PAGES:
-        print(f"[Vision] {path.name} has {pages} pages; reading the first {MAX_PAGES}.")
+        logger.info(f"{path.name} has {pages} pages; reading the first {MAX_PAGES}.")
 
     transcribed = [await _transcribe(client, png) for png in await asyncio.to_thread(render_pdf_pages, path)]
 

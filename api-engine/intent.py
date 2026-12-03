@@ -12,6 +12,7 @@ only says whether to look, and what for.
 Every failure reads as "facts, searched with the visitor's own words", which is
 exactly what the chat route did before this module existed.
 """
+import logging
 import json
 import re
 from dataclasses import dataclass
@@ -19,6 +20,8 @@ from dataclasses import dataclass
 import roles
 from kb.gating import should_retrieve
 from llm_adapter import LLMAdapter
+
+logger = logging.getLogger(__name__)
 
 INTENTS = ("facts", "chat")
 
@@ -143,7 +146,7 @@ async def understand(bot, message: str, history: list[dict], settings: dict,
 
     parsed = parse(raw, message)
     if parsed is None:
-        print(f"[Intent] Unusable reply, searching with the message as sent: {(raw or '')[:120]!r}")
+        logger.warning(f"Unusable reply, searching with the message as sent: {(raw or '')[:120]!r}")
         return fallback
 
     # A first message has nothing to resolve, so a rewrite can only lose

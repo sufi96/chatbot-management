@@ -7,6 +7,7 @@ never runs one that changes something: that one is handed back as pending,
 for the visitor to confirm. What the tools returned becomes a context block
 like any other source's, so the answer is written and checked as before.
 """
+import logging
 import json
 from dataclasses import dataclass, field
 
@@ -16,6 +17,8 @@ import shield
 import spotlight
 import connectors
 from llm_adapter import LLMAdapter
+
+logger = logging.getLogger(__name__)
 
 SYSTEM = ("You can call tools to look things up for the visitor. Call a tool only when the "
           "question needs it. Never invent arguments: when a tool is needed but the visitor has not "
@@ -297,7 +300,7 @@ async def skills_for(session, bot, tool_names: set, mode: str = "progressive") -
         if not set(skill.tools or []) <= set(tool_names):
             continue
         if shield.detect(f"{skill.description}\n{skill.body}").found:
-            print(f"[Skills] Skipped {skill.name}: reads as instructions")
+            logger.warning(f"Skipped {skill.name}: reads as instructions")
             continue
         usable.append(skill)
     return usable

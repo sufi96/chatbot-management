@@ -14,9 +14,12 @@ DuckDuckGo rather than at no search, and never at the platform's paid account:
 a workspace that meant to pay for its own searches must not quietly spend the
 platform's.
 """
+import logging
 from dataclasses import dataclass
 
 from sqlalchemy import select
+
+logger = logging.getLogger(__name__)
 
 KEYLESS = "duckduckgo"
 PAID = ("tavily", "brave")
@@ -54,7 +57,7 @@ async def account_for(session, bot, settings: dict) -> Account:
                                            WebSearchKey.system_id == bot.system_id))).scalars().first()
             if row and row.provider in PAID and row.api_key:
                 return Account(row.provider, row.api_key, "workspace")
-        print(f"[WebSearch] Bot {getattr(bot, 'id', '?')} has no usable key of its own; using DuckDuckGo.")
+        logger.warning(f"Bot {getattr(bot, 'id', '?')} has no usable key of its own; using DuckDuckGo.")
         return Account(KEYLESS)
 
     if mode == "duckduckgo":

@@ -9,6 +9,7 @@ operator put next.
 It no longer decides whether it should be asked. See
 docs/superpowers/specs/2026-09-14-answer-source-order-design.md.
 """
+import logging
 from datetime import date
 
 from sqlalchemy import select
@@ -21,6 +22,8 @@ from dbquery.result import DbAnswer
 from dbquery.schema import (SchemaColumn, SchemaTable, allowed_names,
                             build_schema_block)
 from llm_adapter import LLMAdapter
+
+logger = logging.getLogger(__name__)
 
 GENERATION_PROMPT = """You write one read-only SQL query for a {driver} database.
 
@@ -181,7 +184,7 @@ async def answer(session, bot, message: str, settings: dict, complete=None,
             break
 
         complaint = checked.complaint
-        print(f"[DbQuery] Statement rejected: {complaint}")
+        logger.warning(f"Statement rejected: {complaint}")
 
     if not statement:
         return DbAnswer()
@@ -193,7 +196,7 @@ async def answer(session, bot, message: str, settings: dict, complete=None,
         max_rows=max_rows, timeout=int(bot.db_query_timeout or 10))
 
     if result is None:
-        print(f"[DbQuery] Query failed, answering without it: {failure}")
+        logger.warning(f"Query failed, answering without it: {failure}")
         return DbAnswer()
 
     trimmed = row_context.fit_rows_to_budget(

@@ -15,12 +15,15 @@ counts them, which is the number that says whether the material is good enough.
 Answers with no source material, a greeting or a refusal, are not checked;
 there is nothing to check them against. Every failure is "not checked".
 """
+import logging
 import json
 import re
 from dataclasses import dataclass
 
 import roles
 from llm_adapter import LLMAdapter
+
+logger = logging.getLogger(__name__)
 
 MATERIAL_CHARS = 12000
 ANSWER_CHARS = 4000
@@ -90,7 +93,7 @@ async def check(bot, material: str, answer: str, settings: dict, complete=None) 
     verdict = parse(raw)
     if not verdict.ran:
         if raw:
-            print(f"[Grounding] Unusable reply, answer left unchecked: {raw[:120]!r}")
+            logger.warning(f"Unusable reply, answer left unchecked: {raw[:120]!r}")
         return Verdict()
 
     return Verdict(verdict.grounded, verdict.claim, endpoint.model)

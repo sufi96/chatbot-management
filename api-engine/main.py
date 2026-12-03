@@ -25,11 +25,17 @@ async def lifespan(app: FastAPI):
     # Chat files past their bot's retention are deleted hourly.
     from files import retention
     sweeper = asyncio.create_task(retention.run_forever())
+    # Indexing runs on one worker; sources a restart interrupted are queued again.
+    from kb import jobs
+    jobs.queue.start()
+    async with database.async_session_factory() as session:
+        await jobs.queue.resume(session)
     try:
         async with mcp_app.lifespan(app):
             yield
     finally:
         sweeper.cancel()
+        await jobs.queue.stop()
     # Shutdown
     print("[Engine] Shutting down...")
 

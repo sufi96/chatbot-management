@@ -4,7 +4,7 @@ The engine listens on a port anything on the host can reach, so every route
 here requires a shared token. Without it, re-index and search would let a
 passer-by read a workspace's content.
 """
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,9 +16,8 @@ import websearch
 from config import settings
 from database import get_db, get_settings
 from kb.embedding import EmbeddingClient
-from kb.indexer import index_source
 from kb.reindex import prepare_vector_column, sources_to_reindex
-from kb import rerank
+from kb import jobs, rerank
 from kb.retrieval import retrieve_for_collections
 from kb.store import make_store
 
@@ -34,14 +33,12 @@ async def require_admin_token(x_admin_token: str = Header(None)) -> None:
         raise HTTPException(status_code=401, detail="Invalid admin token.")
 
 
-async def _index_in_background(source_id: str) -> None:
-    async with database.async_session_factory() as session:
-        await index_source(session, source_id)
-
-
 @router.post("/sources/{source_id}/index", dependencies=[Depends(require_admin_token)])
-async def start_indexing(source_id: str, background: BackgroundTasks):
-    background.add_task(_index_in_background, source_id)
+async def start_indexing(source_id: str, db: AsyncSession = Depends(get_db)):
+    # Pending in the database first, so a restart before the worker reaches it
+    # still finds it.
+    await jobs.mark_pending(db, [source_id])
+    jobs.queue.enqueue([source_id])
     return {"status": "accepted", "source_id": source_id}
 
 
@@ -161,16 +158,10 @@ class ReindexRequest(BaseModel):
     dimensions: int = 768
 
 
-async def _reindex_in_background(source_ids: list[str]) -> None:
-    async with database.async_session_factory() as session:
-        for source_id in source_ids:
-            await index_source(session, source_id)
-
-
 @router.post("/reindex", dependencies=[Depends(require_admin_token)])
-async def reindex_everything(req: ReindexRequest, background: BackgroundTasks,
-                             db: AsyncSession = Depends(get_db)):
+async def reindex_everything(req: ReindexRequest, db: AsyncSession = Depends(get_db)):
     await prepare_vector_column(db, req.dimensions)
     source_ids = await sources_to_reindex(db)
-    background.add_task(_reindex_in_background, source_ids)
+    await jobs.mark_pending(db, source_ids)
+    jobs.queue.enqueue(source_ids)
     return {"status": "accepted", "sources": len(source_ids)}

@@ -3,6 +3,7 @@
 Laravel owns the source record and any uploaded file; this owns everything from
 extraction onward, because the parsing libraries are Python.
 """
+import asyncio
 from datetime import datetime
 
 from sqlalchemy import select
@@ -83,11 +84,13 @@ async def index_source(session, source_id: str, embedder=None, make_vision=None,
             chunks = [Chunk(text=prepend_description(body, source.description or ""),
                             heading_path="")]
         else:
-            chunks = chunk_document(body,
-                                    title=source.title or "",
-                                    description=source.description or "",
-                                    size=int(settings["chunk_size"]),
-                                    overlap=int(settings["chunk_overlap"]))
+            # Off the event loop, like extraction: a long document takes a while.
+            chunks = await asyncio.to_thread(
+                chunk_document, body,
+                title=source.title or "",
+                description=source.description or "",
+                size=int(settings["chunk_size"]),
+                overlap=int(settings["chunk_overlap"]))
         if not chunks:
             raise ValueError("Source produced no text to index.")
 

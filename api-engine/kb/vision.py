@@ -11,6 +11,7 @@ that reads the collection, which the indexer finds. That model may not read
 images; when it fails, the source says whose model it was and what to set. A
 collection no bot reads has nothing to borrow, and says that instead.
 """
+import asyncio
 import base64
 import io
 import re
@@ -185,13 +186,16 @@ async def read_file(path: Path, settings: dict, make_client=None) -> str:
         client = make_client(settings)
         if client is None:
             raise ValueError(NO_VISION_FOR_IMAGE)
-        return await _transcribe(client, image_as_png(path))
+        return await _transcribe(client, await asyncio.to_thread(image_as_png, path))
 
-    text = extract_file(path)
+    # Parsing and rendering are CPU-bound and synchronous. Run on the event
+    # loop they would stall every visitor's stream for as long as a large
+    # PDF takes, so they go to a worker thread.
+    text = await asyncio.to_thread(extract_file, path)
     if suffix != ".pdf":
         return text
 
-    pages = pdf_page_count(path)
+    pages = await asyncio.to_thread(pdf_page_count, path)
     if not needs_vision(text, pages):
         return text
 
@@ -205,6 +209,6 @@ async def read_file(path: Path, settings: dict, make_client=None) -> str:
     if pages > MAX_PAGES:
         print(f"[Vision] {path.name} has {pages} pages; reading the first {MAX_PAGES}.")
 
-    transcribed = [await _transcribe(client, png) for png in render_pdf_pages(path)]
+    transcribed = [await _transcribe(client, png) for png in await asyncio.to_thread(render_pdf_pages, path)]
 
     return "\n\n".join(part for part in transcribed if part.strip()) or text

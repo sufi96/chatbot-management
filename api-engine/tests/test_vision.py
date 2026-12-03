@@ -299,3 +299,52 @@ async def test_a_configured_model_failing_raises_as_before(tmp_path):
     with pytest.raises(RuntimeError):
         await vision.read_file(scanned_pdf(tmp_path / "scan.pdf"), SETTING_DEFAULTS,
                                make_client=lambda settings: FailingVision(None))
+
+
+# Off the event loop: parsing a large file must not stall every chat stream.
+
+@pytest.mark.asyncio
+async def test_parsing_and_rendering_run_off_the_event_loop(tmp_path, monkeypatch):
+    import threading
+    loop_thread = threading.current_thread()
+    seen = {}
+
+    real_count, real_render = vision.pdf_page_count, vision.render_pdf_pages
+
+    def extract(path):
+        seen["extract"] = threading.current_thread()
+        return ""
+
+    def count(path):
+        seen["count"] = threading.current_thread()
+        return real_count(path)
+
+    def render(path, *args, **kwargs):
+        seen["render"] = threading.current_thread()
+        return real_render(path, *args, **kwargs)
+
+    monkeypatch.setattr(vision, "extract_file", extract)
+    monkeypatch.setattr(vision, "pdf_page_count", count)
+    monkeypatch.setattr(vision, "render_pdf_pages", render)
+
+    await vision.read_file(scanned_pdf(tmp_path / "scan.pdf"), SETTING_DEFAULTS,
+                           make_client=lambda settings: FakeVision())
+
+    assert set(seen) == {"extract", "count", "render"}
+    assert all(thread is not loop_thread for thread in seen.values())
+
+
+@pytest.mark.asyncio
+async def test_an_image_is_converted_off_the_event_loop(tmp_path, monkeypatch):
+    import threading
+    loop_thread = threading.current_thread()
+    seen = []
+    real = vision.image_as_png
+    monkeypatch.setattr(vision, "image_as_png",
+                        lambda path: seen.append(threading.current_thread()) or real(path))
+    path = tmp_path / "menu.png"
+    Image.new("RGB", (80, 80), "white").save(path, "PNG")
+
+    await vision.read_file(path, SETTING_DEFAULTS, make_client=lambda settings: FakeVision())
+
+    assert seen and seen[0] is not loop_thread

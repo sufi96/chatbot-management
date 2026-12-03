@@ -9,8 +9,6 @@ sources and logging all apply exactly as for a visitor.
 import hashlib
 import json
 import uuid
-
-from session_ids import session_id_ok
 from datetime import datetime
 
 import httpx
@@ -19,7 +17,9 @@ from fastmcp.exceptions import ToolError
 from fastmcp.server.dependencies import get_http_headers
 from sqlalchemy import select
 
+import callers
 import database
+from session_ids import session_id_ok
 
 server = FastMCP(
     "C⁴",
@@ -103,7 +103,8 @@ async def ask_bot(bot_id: str, question: str, session_id: str | None = None) -> 
                   else f"mcp-{uuid.uuid4()}")
     answer, sources, pending = [], [], None
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=APP), base_url="http://c4", timeout=120) as client:
-        response = await client.post("/api/v1/chat/stream", json={
+        response = await client.post("/api/v1/chat/stream", headers={
+                callers.INTERNAL_HEADER: callers.INTERNAL_TOKEN}, json={
             "bot_id": bot_id, "session_id": session_id, "message": question[:4000], "history": []})
     if response.status_code != 200:
         raise ToolError(f"The bot could not answer (HTTP {response.status_code}).")

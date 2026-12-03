@@ -15,6 +15,8 @@ from config import settings as app_settings
 from database import (get_db, get_settings, provider_endpoint, provider_merges_system, BotProfile, ChatFile, System,
                       ChatConversation, ChatMessage, ChatToolCall, BotKbCollection)
 import answer_cache
+import callers
+import ratelimit
 from session_ids import SESSION_ID_PATTERN, session_id_ok  # noqa: F401
 import builtin_tools
 import console_tools
@@ -237,7 +239,7 @@ def portal_origin_allowed(origin: str, portal_base_url: str) -> bool:
     return bool(origin) and key(origin) == key(portal_base_url)
 
 
-def check_origin(bot, system, origin_header: str) -> None:
+def check_origin(bot, system, origin_header: str, exempt: bool = False) -> None:
     """Refuse a page that may not use this bot, with 403.
 
     The console assistant answers the console only. A workspace bot answers the
@@ -249,6 +251,11 @@ def check_origin(bot, system, origin_header: str) -> None:
         raise HTTPException(status_code=403, detail="This assistant only answers inside the console.")
 
     if system and system.allowed_origins and system.allowed_origins.strip() != "*":
+        # Every browser sends Origin on these requests, so one without it is a
+        # script. The header can be forged too, so this filters pages, it does
+        # not authenticate anyone: the rate limits are what stop a script.
+        if not origin_header and not exempt:
+            raise HTTPException(status_code=403, detail="This bot only answers on its allowed sites.")
         allowed = [o.strip().rstrip("/") for o in system.allowed_origins.split(",") if o.strip()]
         expanded_allowed = set(allowed)
         for o in allowed:
@@ -277,10 +284,40 @@ async def conversation_for(db, bot, session_id: str, origin: str) -> ChatConvers
 
 @router.post("/stream")
 async def chat_stream(
-    req: ChatStreamRequest, 
+    req: ChatStreamRequest,
     request: Request,
     db: AsyncSession = Depends(get_db)
 ):
+    """Limits first, then the answer. A visitor's IP and session are counted
+    before any work is done, and a bot holds a fixed number of streams open
+    at once, so one script cannot take the GPU from everyone else."""
+    exempt = callers.exempt(request)
+    slot = None
+    if not exempt:
+        ratelimit.chat_limits().check(ratelimit.client_ip(request), req.session_id)
+        slot = ratelimit.slots.acquire(req.bot_id, app_settings.MAX_STREAMS_PER_BOT)
+        if slot is None:
+            raise HTTPException(status_code=429, headers={"Retry-After": "5"},
+                                detail="The assistant is busy. Please try again in a moment.")
+    try:
+        response = await answer_stream(req, request, db, exempt)
+    except BaseException:
+        ratelimit.slots.release(req.bot_id, slot)
+        raise
+    response.body_iterator = _releasing(response.body_iterator, req.bot_id, slot)
+    return response
+
+
+async def _releasing(body, bot_id: str, slot: str | None):
+    try:
+        async for chunk in body:
+            yield chunk
+    finally:
+        ratelimit.slots.release(bot_id, slot)
+
+
+async def answer_stream(req: ChatStreamRequest, request: Request, db: AsyncSession,
+                        exempt: bool = False):
     # The visitor's wait starts when the message arrives, so the times saved
     # with the answer include the intent, guard and source steps too.
     started = time.monotonic()
@@ -303,7 +340,7 @@ async def chat_stream(
     system = sys_result.scalars().first()
 
     origin_header = request.headers.get("origin", "")
-    check_origin(bot, system, origin_header)
+    check_origin(bot, system, origin_header, exempt)
 
     conversation = await conversation_for(db, bot, req.session_id, origin_header)
 

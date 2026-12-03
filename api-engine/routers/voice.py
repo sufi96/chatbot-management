@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import speech
 from database import BotProfile, System, get_db, get_settings
+import ratelimit
 from routers.chat import check_origin
 from routers.kb import require_admin_token
 
@@ -32,6 +33,9 @@ async def _bot_for(db: AsyncSession, bot_id: str, request: Request):
         raise HTTPException(status_code=404, detail="Bot profile not found or inactive")
     system = (await db.execute(select(System).where(System.id == bot.system_id))).scalars().first()
     check_origin(bot, system, request.headers.get("origin", ""))
+    # Speech runs on the same GPUs as the answers, so it counts against the
+    # same per-address limit.
+    ratelimit.chat_limits().check(ratelimit.client_ip(request), None)
     return bot
 
 

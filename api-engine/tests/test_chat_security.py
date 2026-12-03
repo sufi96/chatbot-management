@@ -295,3 +295,91 @@ async def test_the_stream_refuses_a_short_session_id(factory, monkeypatch):
             "bot_id": "bot_1", "session_id": "sess_k3j2h1", "message": "hi"})
 
     assert response.status_code == 422
+
+
+# --- origin and limits ---------------------------------------------------------
+
+import ratelimit  # noqa: E402
+from database import System  # noqa: E402
+
+
+async def allow_only(factory, origins):
+    async with factory() as s:
+        system = await s.get(System, "sys_1")
+        system.allowed_origins = origins
+        await s.commit()
+
+
+@pytest.mark.asyncio
+async def test_a_request_with_no_origin_is_refused_where_the_bot_has_an_allowlist(factory, monkeypatch):
+    monkeypatch.setattr(chat.LLMAdapter, "stream_chat", model_must_not_answer)
+    await allow_only(factory, "https://shop.example")
+
+    response, _ = await post(factory)
+
+    assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_the_admin_token_may_call_without_an_origin(factory, monkeypatch):
+    monkeypatch.setattr(app_settings, "ADMIN_API_TOKEN", "secret")
+    monkeypatch.setattr(chat.LLMAdapter, "stream_chat", answering("Hi."))
+    await allow_only(factory, "https://shop.example")
+
+    response, _ = await post(factory, headers={"X-Admin-Token": "secret"})
+
+    assert response.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_the_engines_own_mcp_server_may_call_without_an_origin(factory, monkeypatch):
+    import callers
+    monkeypatch.setattr(chat.LLMAdapter, "stream_chat", answering("Hi."))
+    await allow_only(factory, "https://shop.example")
+
+    response, _ = await post(factory, headers={callers.INTERNAL_HEADER: callers.INTERNAL_TOKEN})
+    forged, _ = await post(factory, headers={callers.INTERNAL_HEADER: "guess"})
+
+    assert response.status_code == 200
+    assert forged.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_one_session_asking_too_often_is_told_to_wait(factory, monkeypatch):
+    monkeypatch.setattr(app_settings, "CHAT_LIMIT_PER_SESSION", 2)
+    ratelimit.reset()
+    monkeypatch.setattr(chat.LLMAdapter, "stream_chat", answering("Hi."))
+
+    codes = [(await post(factory))[0].status_code for _ in range(3)]
+
+    assert codes == [200, 200, 429]
+
+
+@pytest.mark.asyncio
+async def test_a_bot_with_every_stream_slot_taken_is_busy(factory, monkeypatch):
+    monkeypatch.setattr(app_settings, "MAX_STREAMS_PER_BOT", 1)
+    monkeypatch.setattr(chat.LLMAdapter, "stream_chat", model_must_not_answer)
+    ratelimit.slots.acquire("bot_1", cap=1)
+
+    response, _ = await post(factory)
+
+    assert response.status_code == 429
+
+
+@pytest.mark.asyncio
+async def test_a_finished_stream_gives_its_slot_back(factory, monkeypatch):
+    monkeypatch.setattr(chat.LLMAdapter, "stream_chat", answering("Hi."))
+
+    await post(factory)
+
+    assert ratelimit.slots.open_count("bot_1") == 0
+
+
+@pytest.mark.asyncio
+async def test_a_refused_request_gives_its_slot_back(factory, monkeypatch):
+    monkeypatch.setattr(chat.LLMAdapter, "stream_chat", model_must_not_answer)
+    await allow_only(factory, "https://shop.example")
+
+    await post(factory, headers={"origin": "https://evil.example"})
+
+    assert ratelimit.slots.open_count("bot_1") == 0

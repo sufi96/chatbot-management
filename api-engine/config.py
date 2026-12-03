@@ -32,6 +32,12 @@ class Settings(BaseSettings):
 
     USE_SQLITE_FALLBACK: bool = os.getenv("USE_SQLITE_FALLBACK", "true").lower() not in ("0", "false", "no")
     
+    # Limits on the public chat routes, per engine process; see ratelimit.py.
+    # 0 turns a limit off. Requests carrying the admin token are not counted.
+    CHAT_LIMIT_PER_IP: int = int(os.getenv("CHAT_LIMIT_PER_IP", "30"))          # per minute
+    CHAT_LIMIT_PER_SESSION: int = int(os.getenv("CHAT_LIMIT_PER_SESSION", "12"))  # per minute
+    MAX_STREAMS_PER_BOT: int = int(os.getenv("MAX_STREAMS_PER_BOT", "32"))      # open at once
+
     # Shared secret for the admin-plane routes. Read through Settings so the
     # engine's .env file is honoured; os.getenv alone would not see it.
     ADMIN_API_TOKEN: str = os.getenv("ADMIN_API_TOKEN", "")

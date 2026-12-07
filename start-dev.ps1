@@ -115,6 +115,9 @@ $EnvFile = Join-Path $LaravelDir ".env"
 if (-not (Test-Path $EnvFile)) {
     Write-Host "      Creating .env from .env.example..." -ForegroundColor Gray
     Copy-Item (Join-Path $LaravelDir ".env.example") $EnvFile
+}
+# On a blank key rather than a new file, so a .env filled in by hand gets one.
+if (-not (Get-EnvValue -Path $EnvFile -Key "APP_KEY")) {
     Push-Location $LaravelDir
     & php artisan key:generate --no-interaction
     Pop-Location
@@ -131,8 +134,8 @@ foreach ($entry in $SecretResults.GetEnumerator()) {
     Write-Host "      Secret $($entry.Key): $($entry.Value)" -ForegroundColor Gray
 }
 
-# Only SQLite needs a file conjured into existence. On PostgreSQL the database
-# must already exist, and creating a stray .sqlite file would just be litter.
+# Only SQLite needs a file conjured into existence. On PostgreSQL,
+# dev-database.php creates the database and points the engine at it.
 $DbConnection = (Select-String -Path (Join-Path $LaravelDir ".env") -Pattern '^DB_CONNECTION=(.+)$' |
                  Select-Object -First 1).Matches.Groups[1].Value
 if ($null -eq $DbConnection) { $DbConnection = 'sqlite' }
@@ -145,6 +148,9 @@ if ($DbConnection -eq 'sqlite') {
         Write-Host "      Creating SQLite database file..." -ForegroundColor Gray
         New-Item -ItemType File -Path $SqliteFile | Out-Null
     }
+} else {
+    & php (Join-Path $ScriptDir "dev-database.php")
+    if ($LASTEXITCODE -ne 0) { exit 1 }
 }
 
 Push-Location $LaravelDir
@@ -152,13 +158,6 @@ Push-Location $LaravelDir
 if ($LASTEXITCODE -ne 0) {
     Pop-Location
     Write-Host "ERROR: Database migration failed. Fix the error above and re-run." -ForegroundColor Red
-    if ($DbConnection -eq 'pgsql') {
-        Write-Host "       On PostgreSQL, check the server is running and that the" -ForegroundColor Red
-        Write-Host "       database in DB_DATABASE exists with the vector extension:" -ForegroundColor Red
-        Write-Host "         CREATE DATABASE chatbot_hub;" -ForegroundColor Red
-        Write-Host "         \c chatbot_hub" -ForegroundColor Red
-        Write-Host "         CREATE EXTENSION IF NOT EXISTS vector;" -ForegroundColor Red
-    }
     exit 1
 }
 if (-not (Test-Path (Join-Path $LaravelDir "public\storage"))) {

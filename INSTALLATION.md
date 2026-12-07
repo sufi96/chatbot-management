@@ -127,15 +127,28 @@ In short: `pip install -r api-engine/requirements.txt` in a venv and
 
 ### 4.4 PostgreSQL instead of SQLite
 
-```sql
-CREATE DATABASE chatbot_hub;
-\c chatbot_hub
-CREATE EXTENSION IF NOT EXISTS vector;
+PostgreSQL must be running with pgvector installed for that server version, and
+PHP needs `pdo_pgsql`. Before the first start, copy `admin-laravel/.env.example`
+to `admin-laravel/.env` and set:
+
+```env
+DB_CONNECTION=pgsql
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_DATABASE=chatbot_hub
+DB_USERNAME=postgres
+DB_PASSWORD="your_password"
 ```
 
-Then set `DB_CONNECTION=pgsql` and the `DB_*` values in `admin-laravel/.env`,
-`DATABASE_URL=postgresql+asyncpg://...` in `api-engine/.env`, and run
-`php artisan migrate --seed`. Details are in
+Then run the start script. It creates the database if it is missing, enables
+pgvector, writes the matching `DATABASE_URL` to `api-engine/.env`, and migrates.
+http://localhost:8000/health should say `"status":"ok"`.
+
+With two PostgreSQL versions on one machine, check which port each listens on,
+and that pgvector is in the one you use. On Windows it is built per version:
+https://github.com/pgvector/pgvector#windows.
+
+Without the start scripts, do those steps by hand: see
 [README](README.md) → *Database Options*.
 
 > **The root `docker-compose.yml`** runs PostgreSQL 18 with pgvector

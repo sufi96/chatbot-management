@@ -60,7 +60,6 @@ cd "$PORTAL"
 if [ ! -f .env ]; then
     info "Creating .env from .env.example..."
     cp .env.example .env
-    php artisan key:generate --no-interaction
 fi
 [ -f "$API/.env" ] || cp "$API/.env.example" "$API/.env"
 
@@ -69,6 +68,8 @@ set_env() {
     if grep -q "^[[:space:]]*$2[[:space:]]*=" "$1"; then sed -i "s|^[[:space:]]*$2[[:space:]]*=.*|$2=$3|" "$1"
     else echo "$2=$3" >> "$1"; fi
 }
+# On a blank key rather than a new file, so a .env filled in by hand gets one.
+[ -n "$(get_env .env APP_KEY)" ] || php artisan key:generate --no-interaction
 # Same rules as dev-secrets.ps1: the portal's value wins, otherwise copy
 # whichever exists, otherwise generate one. Blank means the engine refuses
 # indexing and the portal refuses database queries.
@@ -85,7 +86,8 @@ sync_pair PORTAL_INTERNAL_TOKEN PORTAL_INTERNAL_TOKEN
 
 DB="$(get_env .env DB_CONNECTION)"; DB="${DB:-sqlite}"
 info "Database driver: $DB"
-[ "$DB" = sqlite ] && touch database/database.sqlite
+# On PostgreSQL this creates the database and points the engine at it.
+if [ "$DB" = sqlite ]; then touch database/database.sqlite; else php "$ROOT/dev-database.php" || exit 1; fi
 php artisan migrate --seed --no-interaction --force || die "Database migration failed. Fix the error above and re-run."
 [ -e public/storage ] || php artisan storage:link --no-interaction
 

@@ -479,6 +479,10 @@ reports `degraded` on `/health` so the fallback can never pass for healthy.
 Switch drivers in Admin Settings, then rebuild the index.
 
 ### Setting up PostgreSQL
+
+The start scripts do steps 1, 3 and 4 once `admin-laravel/.env` is filled in as
+in step 2. By hand:
+
 1. Create the database and enable pgvector:
    ```sql
    CREATE DATABASE chatbot_management;

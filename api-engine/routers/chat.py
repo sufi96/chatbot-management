@@ -22,6 +22,7 @@ import ratelimit
 from session_ids import SESSION_ID_PATTERN, session_id_ok  # noqa: F401
 import builtin_tools
 import console_tools
+import explain
 import grounding
 import guard
 import history
@@ -514,6 +515,10 @@ async def answer_stream(req: ChatStreamRequest, request: Request, db: AsyncSessi
                     guard_flag=(held.category or "unsafe") if replaced else None,
                     source_kind=cached.source_kind,
                     citations=json.dumps(cached.citations) if cached.citations else None,
+                    evidence=explain.evidence(decision.query, cached.citations,
+                                              explain.confidence(cached.source_kind, cached.citations,
+                                                                 None, cache_hit=True)),
+                    confidence="medium",
                     model_trace=roles.model_trace(None, {"intent": decision.model,
                                                          "cache": engine_settings["embedding_model"]}),
                     first_token_ms=waited, response_ms=waited)
@@ -653,7 +658,10 @@ async def answer_stream(req: ChatStreamRequest, request: Request, db: AsyncSessi
             "source_kind": sources.answer_kind(found, searched, blocked),
             # What the widget was shown, so the page can count which documents
             # and sites actually answer visitors.
-            "citations": json.dumps(found.citations) if (found and found.citations) else None,
+            "citations": json.dumps(explain.public(found.citations)) if (found and found.citations) else None,
+            # The operator's view of the same: scores and passage text. The
+            # confidence is added once the grounding check has run.
+            "evidence": explain.evidence(decision.query, found.citations if found else [], None),
         }
         answer_fields["id"] = answer_id
 
@@ -777,6 +785,12 @@ async def answer_stream(req: ChatStreamRequest, request: Request, db: AsyncSessi
                 first_token_ms = response_ms = elapsed_ms()
                 withheld = replaced
 
+            level = explain.confidence(found.kind if found else None,
+                                       found.citations if found else [], grounded.grounded)
+            if level:
+                answer_fields["evidence"] = explain.evidence(decision.query, found.citations, level)
+                answer_fields["confidence"] = level["level"]
+
             await save_assistant_message(
                 conv_id,
                 content=held_text if replaced else full_text,
@@ -812,7 +826,7 @@ async def answer_stream(req: ChatStreamRequest, request: Request, db: AsyncSessi
                         await answer_cache.store(
                             session, bot, decision.query, query_vector,
                             engine_settings["embedding_model"], full_text,
-                            found.citations, found.kind)
+                            explain.public(found.citations), found.kind)
                 except Exception as error:
                     logger.warning(f"Could not cache the answer: {error}")
 
@@ -827,7 +841,7 @@ async def answer_stream(req: ChatStreamRequest, request: Request, db: AsyncSessi
         sources_event = None
         if found and found.citations:
             payload = {"type": "sources", "kind": found.kind,
-                       "sources": found.citations}
+                       "sources": explain.public(found.citations)}
             sources_event = f"data: {json.dumps(payload)}\n\n"
             if not holding:
                 yield sources_event

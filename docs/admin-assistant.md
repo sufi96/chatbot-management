@@ -86,7 +86,7 @@ Nothing in the engine changes for a new tool. The engine asks the portal for the
 - `databases.index`: `list_databases`
 - `databases.schema`: `list_databases`
 
-### Not yet (later) (58 routes)
+### Not yet (later) (59 routes)
 
 - `systems.store`: create a workspace
 - `systems.update`: rename a workspace or change its allowed sites
@@ -102,6 +102,7 @@ Nothing in the engine changes for a new tool. The engine asks the portal for the
 - `admin.bots.restore`: restore a deleted bot
 - `admin.bots.purge`: deleting stays a deliberate act on its page in this version
 - `logs.file`: hand over a file from a transcript
+- `logs.influence`: measure which passages drove an answer (super admin; costs model calls)
 - `kb.store`: create a collection
 - `kb.destroy`: deleting stays a deliberate act on its page in this version
 - `kb.sources.store`: add a text or Q&A source
@@ -147,7 +148,7 @@ Nothing in the engine changes for a new tool. The engine asks the portal for the
 - `admin.settings.reindex`: re-index every knowledge base
 - `admin.settings.speech-server`: check the speech server
 
-### Never (29 routes)
+### Never (30 routes)
 
 - `login`: signing in is the person's own act
 - `logout`: signing out is the person's own act
@@ -177,6 +178,7 @@ Nothing in the engine changes for a new tool. The engine asks the portal for the
 - `admin.providers.update`: carries a secret, and a chat transcript is no place for one (a provider key)
 - `web-search-keys.store`: carries a secret, and a chat transcript is no place for one (a search key)
 - `web-search-keys.update`: carries a secret, and a chat transcript is no place for one (a search key)
+- `admin.explainability`: a page or form, not an action; its data is read by the tools named on its actions
 - `admin.settings.voice-test`: plays audio in the page
 
 <!-- coverage:end -->

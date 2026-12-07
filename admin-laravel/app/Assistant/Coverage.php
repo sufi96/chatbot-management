@@ -75,6 +75,7 @@ class Coverage
         'logs.index' => 'tool:list_conversations,failed_tool_calls',
         'logs.transcript' => 'tool:get_conversation',
         'logs.file' => 'later: hand over a file from a transcript',
+        'logs.influence' => 'later: measure which passages drove an answer (super admin; costs model calls)',
 
         // Knowledge.
         'kb.index' => 'tool:list_knowledge',
@@ -145,6 +146,7 @@ class Coverage
         'web-search-keys.destroy' => self::DELETE,
         'web-search-keys.test' => 'later: test a search key',
         'admin.settings' => 'later: read the platform settings (super admin)',
+        'admin.explainability' => self::PAGE,
         'admin.settings.update' => 'later: change platform settings (super admin; some hold secrets)',
         'admin.settings.test' => 'later: test a model role',
         'admin.settings.models' => 'later: list a model server\'s models',

@@ -8,6 +8,7 @@ way should_retrieve already is.
 from sqlalchemy import select
 
 import dbquery
+import explain
 import shield
 import websearch
 from kb import expansion as expansion_module
@@ -80,8 +81,11 @@ async def documents(session, bot, message: str, settings: dict, collection_ids,
     return SourceResult(
         kind="documents",
         context_block=build_context_block(chunks, titles),
+        # The scores and text are the operator's; explain.public strips them
+        # before anything reaches the visitor.
         citations=[{"n": i + 1, "title": titles.get(chunk.source_id, "Untitled"),
-                    "source_id": chunk.source_id}
+                    "source_id": chunk.source_id,
+                    **explain.passage(chunk)}
                    for i, chunk in enumerate(chunks)],
         reranked_by=reranker.model if (reranker and getattr(chunks[0], "reranked", False)) else "",
         expanded_by=getattr(expansion, "model", "") or "",
@@ -101,7 +105,8 @@ async def database(session, bot, message: str, settings: dict, ask=None) -> Sour
         context_block=found.context_block,
         # The connection's name and nothing else. A visitor on a public site
         # must not learn the table names, let alone the statement.
-        citations=[{"n": 1, "title": found.connection_name}],
+        citations=[{"n": 1, "title": found.connection_name,
+                    "text": found.context_block[:explain.TEXT_CHARS]}],
         sql=found.sql,
         row_count=found.row_count,
         has_content=True)
@@ -131,7 +136,8 @@ async def web(bot, message: str, settings: dict, search=None, session=None,
     return SourceResult(
         kind="web",
         context_block=build_web_context_block(results),
-        citations=[{"n": i + 1, "title": item.title, "url": item.url}
+        citations=[{"n": i + 1, "title": item.title, "url": item.url,
+                    "text": (item.text or "")[:explain.TEXT_CHARS]}
                    for i, item in enumerate(results)],
         has_content=True)
 

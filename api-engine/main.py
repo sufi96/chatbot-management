@@ -12,7 +12,7 @@ from config import settings
 import database
 import logs
 from database import init_db
-from routers import bot, chat, connectors, files, kb, skills, voice
+from routers import bot, chat, connectors, explain, files, kb, skills, voice
 import mcp_server
 
 logs.setup(settings.LOG_FORMAT, settings.LOG_LEVEL)
@@ -76,6 +76,7 @@ app.include_router(connectors.router)
 app.include_router(skills.router)
 app.include_router(voice.router)
 app.include_router(files.router)
+app.include_router(explain.router)
 
 mcp_server.APP = app
 app.mount("/mcp", mcp_app)

@@ -10,6 +10,7 @@ use App\Http\Controllers\ConnectorController;
 use App\Http\Controllers\McpKeyController;
 use App\Http\Controllers\SkillController;
 use App\Http\Controllers\WebSearchKeyController;
+use App\Http\Controllers\ExplainabilityController;
 use App\Http\Controllers\LogController;
 use App\Http\Controllers\KnowledgeBaseController;
 use App\Http\Controllers\BotBrainController;
@@ -156,6 +157,10 @@ Route::middleware(['auth', 'system.access'])->group(function () {
 
     // Global User Management (Super Admin)
     Route::middleware('super_admin')->group(function () {
+        // Explainability: why answers said what they said, across every bot.
+        Route::get('/admin/explainability', [ExplainabilityController::class, 'index'])->name('admin.explainability');
+        Route::post('/logs/messages/{id}/influence', [LogController::class, 'influence'])->name('logs.influence');
+
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
         Route::post('/users', [UserController::class, 'store'])->name('users.store');
         Route::put('/users/{id}', [UserController::class, 'update'])->name('users.update');

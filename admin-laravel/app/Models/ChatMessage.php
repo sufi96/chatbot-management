@@ -50,6 +50,12 @@ class ChatMessage extends Model
         // unsupported claim in the note when it found one.
         'grounded',
         'grounding_note',
+        // Why the answer said what it said, see the engine's explain.py: the
+        // passages and their scores, a confidence level, and the passage
+        // influence a super admin measured. Never sent to a visitor.
+        'evidence',
+        'confidence',
+        'attribution',
     ];
 
     protected function casts(): array
@@ -57,6 +63,8 @@ class ChatMessage extends Model
         return [
             'cache_hit' => 'boolean',
             'grounded' => 'boolean',
+            'evidence' => 'array',
+            'attribution' => 'array',
         ];
     }
 

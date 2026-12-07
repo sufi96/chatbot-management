@@ -74,6 +74,25 @@
     .transcript-day { display: flex; align-items: center; gap: 0.625rem; margin: 0.25rem 0 0.875rem; font-size: 0.6875rem; color: var(--text-faint); }
     .transcript-day::before, .transcript-day::after { content: ''; flex: 1; border-top: 1px solid var(--border); }
     .transcript-md blockquote { margin: 0 0 0.5rem; padding-left: 0.6rem; border-left: 3px solid var(--border); }
+    /* Why this answer: the evidence, confidence and passage influence. */
+    .xai { max-width: 78%; margin-bottom: 0.35rem; font-size: 0.75rem; border: 1px solid var(--border); border-radius: var(--r-sm, 6px); background: var(--surface-2, var(--surface)); padding: 0.35rem 0.6rem; }
+    .xai > summary { cursor: pointer; color: var(--text-muted); }
+    .xai-level { display: inline-block; padding: 0 0.4rem; border-radius: 999px; font-weight: 600; font-size: 0.65625rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .xai-level.is-high { background: var(--bs-success-bg-subtle, #d1e7dd); color: var(--bs-success-text-emphasis, #0a3622); }
+    .xai-level.is-medium { background: var(--bs-warning-bg-subtle, #fff3cd); color: var(--bs-warning-text-emphasis, #664d03); }
+    .xai-level.is-low { background: var(--bs-danger-bg-subtle, #f8d7da); color: var(--bs-danger-text-emphasis, #58151c); }
+    .xai-section { margin-top: 0.6rem; }
+    .xai-label { font-size: 0.625rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-faint); font-weight: 500; margin-bottom: 0.2rem; }
+    .xai-passage { border-top: 1px solid var(--border); padding: 0.35rem 0; }
+    .xai-passage:first-of-type { border-top: 0; }
+    .xai-passage-head { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; align-items: baseline; }
+    .xai-passage-head b { color: var(--text); font-weight: 500; }
+    .xai-num { font-family: var(--font-mono); color: var(--text-faint); }
+    .xai-figure { font-family: var(--font-mono); font-size: 0.6875rem; color: var(--text-muted); }
+    .xai-text { white-space: pre-wrap; color: var(--text-muted); max-height: 180px; overflow-y: auto; margin-top: 0.25rem; }
+    .xai-bar { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; margin-top: 0.25rem; }
+    .xai-bar > span { display: block; height: 100%; background: var(--accent); }
+    .xai details > summary { cursor: pointer; color: var(--text-faint); font-size: 0.6875rem; }
 </style>
 <script>
     function transcriptSkeleton() {
@@ -182,6 +201,158 @@
             panel.appendChild(line);
         });
         body.appendChild(panel);
+    }
+
+    // A small element with a class and text, for the explain panel.
+    function xaiEl(tag, className, text) {
+        var el = document.createElement(tag);
+        if (className) el.className = className;
+        if (text !== undefined && text !== null) el.textContent = text;
+        return el;
+    }
+
+    function xaiFigure(value, digits) {
+        return value === null || value === undefined ? null : Number(value).toFixed(digits === undefined ? 2 : digits);
+    }
+
+    // Each passage's share in the answer, measured by writing it again
+    // without that passage. See the engine's explain.influence.
+    function renderInfluence(box, attribution) {
+        box.innerHTML = '';
+        box.appendChild(xaiEl('div', 'xai-label', 'Passage influence'));
+        if (attribution.reliance !== null && attribution.reliance !== undefined) {
+            box.appendChild(xaiEl('div', 'text-muted',
+                'With no passages at all the answer changes by ' + Math.round(attribution.reliance * 100)
+                + '%, so it ' + (attribution.reliance >= 0.3 ? 'leans on its sources.' : 'says much the same without them.')));
+        }
+        (attribution.passages || []).forEach(function (p) {
+            var row = xaiEl('div', 'xai-passage');
+            var head = xaiEl('div', 'xai-passage-head');
+            head.appendChild(xaiEl('span', 'xai-num', '[' + p.n + ']'));
+            head.appendChild(xaiEl('b', null, p.title || 'Untitled'));
+            head.appendChild(xaiEl('span', 'xai-figure', p.share === null || p.share === undefined
+                ? 'not measured' : Math.round(p.share * 100) + '% of the influence'));
+            row.appendChild(head);
+            var bar = xaiEl('div', 'xai-bar');
+            var fill = xaiEl('span');
+            fill.style.width = Math.round((p.share || 0) * 100) + '%';
+            bar.appendChild(fill);
+            row.appendChild(bar);
+            if (p.answer_without) {
+                var without = xaiEl('details');
+                without.appendChild(xaiEl('summary', null, 'The answer without it'));
+                without.appendChild(xaiEl('div', 'xai-text', p.answer_without));
+                row.appendChild(without);
+            }
+            box.appendChild(row);
+        });
+        box.appendChild(xaiEl('div', 'xai-figure mt-1', 'Measured with ' + (attribution.model || 'the bot’s model')
+            + (attribution.embedding_model ? ' and ' + attribution.embedding_model : '')
+            + (attribution.ran_at ? ', ' + transcriptTime(attribution.ran_at) : '')));
+    }
+
+    // Why this answer: the confidence and its reasons, what was searched,
+    // every passage with the scores that chose it, and the measured influence.
+    function renderExplain(msg, canMeasure) {
+        var evidence = msg.evidence || {};
+        var passages = evidence.passages || [];
+        var level = evidence.confidence || (msg.confidence ? { level: msg.confidence, reasons: [] } : null);
+        if (!level && !passages.length && !msg.attribution) return null;
+
+        var panel = xaiEl('details', 'xai');
+        var summary = xaiEl('summary');
+        summary.appendChild(document.createTextNode('Why this answer'));
+        if (level) {
+            summary.appendChild(document.createTextNode(' · '));
+            summary.appendChild(xaiEl('span', 'xai-level is-' + level.level, level.level));
+        }
+        if (passages.length) {
+            summary.appendChild(document.createTextNode(' · ' + passages.length + (passages.length === 1 ? ' passage' : ' passages')));
+        }
+        panel.appendChild(summary);
+
+        if (level && level.reasons && level.reasons.length) {
+            var why = xaiEl('div', 'xai-section');
+            why.appendChild(xaiEl('div', 'xai-label', 'Confidence'));
+            why.appendChild(xaiEl('div', 'text-muted', level.reasons.join('; ') + '.'));
+            panel.appendChild(why);
+        }
+
+        if (evidence.query) {
+            var searched = xaiEl('div', 'xai-section');
+            searched.appendChild(xaiEl('div', 'xai-label', 'Searched for'));
+            searched.appendChild(xaiEl('div', 'text-muted', evidence.query));
+            panel.appendChild(searched);
+        }
+
+        if (passages.length) {
+            var list = xaiEl('div', 'xai-section');
+            list.appendChild(xaiEl('div', 'xai-label', 'What the model was given'));
+            passages.forEach(function (p) {
+                var row = xaiEl('div', 'xai-passage');
+                var head = xaiEl('div', 'xai-passage-head');
+                head.appendChild(xaiEl('span', 'xai-num', '[' + p.n + ']'));
+                head.appendChild(xaiEl('b', null, p.title || 'Untitled'));
+                if (p.heading) head.appendChild(xaiEl('span', 'text-muted', p.heading));
+                var figures = [];
+                if (p.score_kind === 'rerank') figures.push('reranker ' + xaiFigure(p.score));
+                if (p.score_kind === 'fusion') figures.push('fusion ' + xaiFigure(p.score, 4));
+                if (p.similarity !== null && p.similarity !== undefined) figures.push('similarity ' + xaiFigure(p.similarity));
+                if (p.kind && p.kind !== 'documents') figures.push(p.kind);
+                if (figures.length) head.appendChild(xaiEl('span', 'xai-figure', figures.join(' · ')));
+                // Cited in the answer, or only handed to the model.
+                var cited = new RegExp('\\[(?:\\d+\\s*,\\s*)*' + p.n + '(?:\\s*,\\s*\\d+)*\\]').test(msg.content || '');
+                head.appendChild(xaiEl('span', 'xai-figure', cited ? 'cited' : 'not cited'));
+                row.appendChild(head);
+                if (p.url) {
+                    var link = xaiEl('a', 'xai-figure', p.url);
+                    link.href = p.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+                    row.appendChild(link);
+                }
+                if (p.text) {
+                    var text = xaiEl('details');
+                    text.appendChild(xaiEl('summary', null, 'Passage text'));
+                    text.appendChild(xaiEl('div', 'xai-text', p.text));
+                    row.appendChild(text);
+                }
+                list.appendChild(row);
+            });
+            panel.appendChild(list);
+        }
+
+        var influence = xaiEl('div', 'xai-section');
+        if (msg.attribution) renderInfluence(influence, msg.attribution);
+        panel.appendChild(influence);
+
+        var measurable = passages.filter(function (p) { return p.text; }).length;
+        if (canMeasure && measurable) {
+            var button = xaiEl('button', 'btn btn-sm btn-outline-secondary mt-2',
+                msg.attribution ? 'Measure again' : 'Measure passage influence');
+            button.type = 'button';
+            button.title = 'Writes the answer ' + (measurable + 2) + ' times, each time leaving a passage out';
+            var status = xaiEl('span', 'text-muted ms-2');
+            button.addEventListener('click', function () {
+                button.disabled = true;
+                status.textContent = 'Writing the answer ' + (measurable + 2) + ' times…';
+                fetch(@json(route('logs.influence', '__ID__')).replace('__ID__', encodeURIComponent(msg.id)), {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json',
+                               'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content }
+                }).then(function (res) { return res.json(); }).then(function (data) {
+                    if (!data.success) throw new Error(data.message || 'Could not measure');
+                    msg.attribution = data.attribution;
+                    renderInfluence(influence, data.attribution);
+                    status.textContent = '';
+                    button.textContent = 'Measure again';
+                }).catch(function (error) {
+                    status.textContent = error.message;
+                }).finally(function () { button.disabled = false; });
+            });
+            panel.appendChild(button);
+            panel.appendChild(status);
+        }
+
+        return panel;
     }
 
     function viewTranscript(convId) {
@@ -311,6 +482,11 @@
                         query.appendChild(statement);
 
                         wrapper.appendChild(query);
+                    }
+
+                    if (!isUser) {
+                        var explained = renderExplain(msg, data.can_measure);
+                        if (explained) wrapper.appendChild(explained);
                     }
 
                     if (!isUser && msg.tool_calls && msg.tool_calls.length) {

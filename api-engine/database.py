@@ -260,6 +260,12 @@ class ChatMessage(Base):
     # it found unsupported.
     grounded = Column(Boolean, nullable=True)
     grounding_note = Column(Text, nullable=True)
+    # For the operator, see explain.py: the passages the answer was given with
+    # their scores, as JSON; its confidence, high, medium or low; and the
+    # passage influence a super admin measured, as JSON, once they have.
+    evidence = Column(Text, nullable=True)
+    confidence = Column(String(10), nullable=True)
+    attribution = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     conversation = relationship("ChatConversation", back_populates="messages")

@@ -80,6 +80,25 @@ class ConsoleAssistantTest extends TestCase
             [$bot->widget_title, $bot->widget_position, $bot->is_active, $bot->is_platform]);
     }
 
+    public function test_a_provider_added_from_its_form_is_a_platform_one(): void
+    {
+        // It has no workspace, so its form names none.
+        $this->actingAs($this->admin)->postJson(route('providers.store'), [
+            'system_id' => null, 'name' => 'Mac Studio', 'base_url' => 'http://mac:1234/v1', 'api_key' => '',
+        ])->assertOk()->assertJsonPath('provider.system_id', null)->assertJsonPath('provider.owner', 'Platform');
+
+        $this->assertTrue(AiProvider::platform()->where('name', 'Mac Studio')->exists());
+    }
+
+    public function test_only_a_super_admin_adds_a_platform_provider_that_way(): void
+    {
+        $this->actingAs($this->member)->postJson(route('providers.store'), [
+            'system_id' => null, 'name' => 'Sneaky', 'base_url' => 'http://mac:1234/v1', 'api_key' => '',
+        ])->assertForbidden();
+
+        $this->assertDatabaseMissing('ai_providers', ['name' => 'Sneaky']);
+    }
+
     public function test_nobody_else_can_open_it(): void
     {
         $this->actingAs($this->member)->get(route('bots.edit', BotProfile::CONSOLE_ID))->assertForbidden();

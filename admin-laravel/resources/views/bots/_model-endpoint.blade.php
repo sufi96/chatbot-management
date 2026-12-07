@@ -613,11 +613,11 @@
             var placeholder = select.querySelector('option[value=""]');
             if (placeholder) { placeholder.remove(); }
 
-            var group = select.querySelector('optgroup[data-system-id="' + provider.system_id + '"]');
+            var group = select.querySelector('optgroup[data-system-id="' + (provider.system_id || '') + '"]');
             if (!group) {
                 group = document.createElement('optgroup');
                 group.label = provider.owner;
-                group.dataset.systemId = provider.system_id;
+                group.dataset.systemId = provider.system_id || '';
                 select.insertBefore(group, select.firstChild);
             }
 
@@ -629,7 +629,8 @@
         option.textContent = provider.label + ' · ' + provider.owner;
         option.dataset.name = provider.name;
         option.dataset.owner = provider.owner;
-        option.dataset.editable = '1';
+        // A platform provider is edited in Admin Settings, not from here.
+        option.dataset.editable = provider.system_id === null ? '0' : '1';
         option.dataset.own = provider.system_id === providerRoutes.systemId ? '1' : '0';
         option.dataset.scope = provider.system_id === null ? 'platform'
             : (option.dataset.own === '1' ? 'own' : 'other');

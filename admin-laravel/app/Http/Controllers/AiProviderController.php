@@ -28,8 +28,11 @@ class AiProviderController extends Controller
     public function store(Request $request): JsonResponse
     {
         // The form names the bot's workspace, which on an edit need not be
-        // the active one.
-        $systemId = (string) $request->input('system_id', view()->shared('activeSystem')->id);
+        // the active one. The console assistant has none: its form sends null,
+        // which makes a platform provider, and only a super admin may.
+        $systemId = $request->has('system_id')
+            ? ($request->input('system_id') ?: null)
+            : view()->shared('activeSystem')->id;
         $this->authorizeEditor($request, $systemId);
 
         $validated = $this->validated($request);
@@ -38,7 +41,7 @@ class AiProviderController extends Controller
         $provider = AiProvider::create($validated + [
             'id' => 'aip_' . Str::random(12),
             'system_id' => $systemId,
-            // A workspace's provider only ever serves its bots.
+            // Added from a bot's form, so it serves bots.
             'purposes' => ['chat'],
         ]);
 
@@ -232,7 +235,7 @@ class AiProviderController extends Controller
         ];
     }
 
-    private function authorizeEditor(Request $request, string $systemId): void
+    private function authorizeEditor(Request $request, ?string $systemId): void
     {
         abort_unless($request->user()->canManageSystem($systemId, 'editor'), 403);
     }

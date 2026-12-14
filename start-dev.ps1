@@ -47,6 +47,23 @@ function Wait-ForPort {
 #       serving the code it started with. Starting from free ports
 #       is the only way to be sure this run is the one answering.
 # ---------------------------------------------------------------
+# ---------------------------------------------------------------
+# Fetch the latest code first, so every machine runs what was
+# pushed last. Fast-forward only: it never makes a merge commit.
+# Offline, or with local changes in the way, it says so and
+# starts with the code already here.
+# ---------------------------------------------------------------
+Write-Host "`nUpdating code from GitHub..." -ForegroundColor Yellow
+if (Get-Command git -ErrorAction SilentlyContinue) {
+    & git -C $ScriptDir pull --ff-only
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "      WARNING: git pull failed (offline, or local changes in the way)." -ForegroundColor DarkYellow
+        Write-Host "      Starting with the code already on this machine." -ForegroundColor DarkYellow
+    }
+} else {
+    Write-Host "      git is not on PATH. Starting with the code already here." -ForegroundColor DarkYellow
+}
+
 Write-Host "`n[1/6] Clearing stale services..." -ForegroundColor Yellow
 if ((Stop-PortOwners) -and $true) { Write-Host "      Ports $($DevPorts -join ', ') are free." -ForegroundColor Gray }
 

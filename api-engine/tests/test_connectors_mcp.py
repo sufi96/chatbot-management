@@ -2,6 +2,7 @@
 from types import SimpleNamespace
 
 from fastmcp import FastMCP
+from fastmcp.exceptions import ToolError
 
 import connectors
 from connectors import mcp
@@ -25,6 +26,12 @@ def create_ticket(subject: str) -> str:
 def broken() -> str:
     """Always fails."""
     raise ValueError("database offline at 10.0.0.5")
+
+
+@server.tool
+def booking_status(reference: str) -> str:
+    """The status of one booking."""
+    raise ToolError("Tempahan tidak dijumpai.")
 
 
 def connector(**fields):
@@ -59,6 +66,24 @@ async def test_a_failing_tool_is_a_sentence_not_an_exception():
 
     assert result.ok is False
     assert result.error and "10.0.0.5" not in result.error
+
+
+async def test_a_not_found_error_reads_as_no_record_not_a_system_failure():
+    """STK answers a missing booking as a tool error; the loop must read it as
+    "no such record", or the visitor is told to try again later."""
+    result = await mcp.call(connector(), row("booking_status"), {"reference": "42248498"},
+                            transport=server)
+
+    assert result.ok is False
+    assert result.status == 404
+    assert "Tempahan tidak dijumpai" in result.detail
+
+
+async def test_an_ordinary_tool_error_stays_a_system_failure():
+    result = await mcp.call(connector(), row("broken"), {}, transport=server)
+
+    assert result.ok is False
+    assert result.status == 0
 
 
 async def test_an_unreachable_server_is_a_sentence():
@@ -116,4 +141,4 @@ async def test_a_fastmcp_server_passes_the_test_button():
     # FastMCP servers do not answer the protocol's ping, so reaching one must not depend on it.
     pinged = await mcp.ping("http://mcp.test/mcp", "none", None, None, transport=server)
 
-    assert pinged["success"] is True and "3 tools" in pinged["message"]
+    assert pinged["success"] is True and "4 tools" in pinged["message"]

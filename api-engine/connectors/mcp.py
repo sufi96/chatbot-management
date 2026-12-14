@@ -6,6 +6,7 @@ Never raises: every failure is a CallResult or a sentence, and the server's
 address and its own error text stay out of what a visitor or a model sees.
 """
 import base64
+import re
 import time
 
 from fastmcp import Client
@@ -32,6 +33,14 @@ def _client(base_url, auth_type, auth_header, auth_secret, transport=None) -> Cl
 
 
 EXTENSIONS = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "application/pdf": "pdf"}
+
+# A server that answers a missing record as a tool error, which MCP has no code
+# for: the text is all there is to go on. English and Malay, the two the
+# connected systems answer in. An error the pattern misses stays a system
+# failure — the honest half of the pair.
+NOT_FOUND = re.compile(
+    r"not found|no record|does not exist|doesn't exist|tidak dijumpai|tidak wujud|tiada rekod",
+    re.IGNORECASE)
 
 
 def _files(result, tool_name: str) -> list:
@@ -91,7 +100,11 @@ async def call(connector, row, arguments: dict, transport=None) -> CallResult:
 
     text = _text(result)
     if result.is_error:
-        return CallResult(ok=False, error="The system could not do that.", ms=elapsed(),
+        # "No record" is about the record, not the system: the 404 reads as
+        # not_found in the loop, so the visitor is told plainly there is none
+        # instead of being asked to try again later.
+        status = 404 if NOT_FOUND.search(text) else 0
+        return CallResult(ok=False, status=status, error="The system could not do that.", ms=elapsed(),
                           detail=f"MCP tool {row.path} failed: {text[:300]}")
     handed = _files(result, row.path)
     if handed and not text:

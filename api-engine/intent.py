@@ -167,6 +167,16 @@ async def decide(bot, message: str, history: list[dict], settings: dict,
     """
     is_question = should_retrieve(message)
 
+    # An agentic bot's follow-up: the detail the bot asked for — a number on its
+    # own, a name — fails the word rules, and the sources never meet it. With a
+    # conversation before it the message is read after all: the intent model
+    # takes "give details for a request already started" as facts and rewrites
+    # it into what it answers; with the switch off, the loop still gets its turn
+    # and reads the conversation itself. A first message has nothing before it.
+    agentic = bool(getattr(bot, "agentic_enabled", False)) and bool(enabled.get("tools"))
+    if not is_question and agentic and earlier_turns(message, history):
+        is_question = True
+
     if not (is_question and bot.intent_enabled and any(enabled.values())):
         return Decision(is_question=is_question, query=message)
 
@@ -178,9 +188,7 @@ async def decide(bot, message: str, history: list[dict], settings: dict,
     # On an agentic bot a model's "chat" does not shut the sources: an 8B intent
     # model read "I want to talk to a real officer" as chat however it was told,
     # and the tools never ran. The loop itself decides whether to call anything;
-    # greetings never get this far, the word rules above settle them.
-    agentic = bool(getattr(bot, "agentic_enabled", False)) and bool(enabled.get("tools"))
-
+    # a first greeting never gets this far, the word rules above settle it.
     return Decision(is_question=understanding.intent == "facts" or agentic,
                     query=understanding.query, intent=understanding.intent,
                     model=understanding.model)

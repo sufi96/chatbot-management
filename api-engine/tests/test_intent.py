@@ -313,3 +313,59 @@ async def test_on_an_agentic_bot_a_greeting_still_skips_everything():
                                    understand_fn=must_not_understand())
 
     assert decision.is_question is False
+
+
+@pytest.mark.asyncio
+async def test_a_detail_given_for_a_request_already_started_reaches_the_tools():
+    """The visitor answers the bot's question with the detail it asked for — a
+    number on its own. The word rules cannot read it, and skipped it, the tools
+    never ran: the answer model improvised from the history and asked for
+    details the bot had already collected."""
+    bot = FakeBot()
+    bot.agentic_enabled = True
+
+    decision = await intent.decide(
+        bot, "900101-14-5535",
+        [{"role": "user", "content": "apa status tempahan saya?"},
+         {"role": "assistant", "content": "Boleh saya tahu no. KP anda?"}],
+        SETTING_DEFAULTS, {**ALL_OFF, "tools": True},
+        understand_fn=understood("facts", "Status tempahan 42248498 dengan no. KP 900101-14-5535"))
+
+    assert decision.is_question is True
+    assert decision.query == "Status tempahan 42248498 dengan no. KP 900101-14-5535"
+
+
+@pytest.mark.asyncio
+async def test_a_number_with_no_conversation_before_it_still_skips():
+    """A first message has nothing to resolve and nothing to look up."""
+    bot = FakeBot()
+    bot.agentic_enabled = True
+
+    decision = await intent.decide(bot, "900101-14-5535", [], SETTING_DEFAULTS,
+                                   {**ALL_OFF, "tools": True},
+                                   understand_fn=must_not_understand())
+
+    assert decision.is_question is False
+
+
+@pytest.mark.asyncio
+async def test_a_number_follow_up_on_a_plain_bot_still_skips():
+    """Without tools there is nothing to search a bare number for."""
+    decision = await intent.decide(FakeBot(), "900101-14-5535", HISTORY, SETTING_DEFAULTS,
+                                   ALL_ON, understand_fn=must_not_understand())
+
+    assert decision.is_question is False
+
+
+@pytest.mark.asyncio
+async def test_a_short_reply_after_the_bots_question_still_meets_the_tools():
+    """Mid-conversation "ok" fails the word rules; the loop then decides what it
+    is worth, as it does for every worded message on an agentic bot."""
+    bot = FakeBot()
+    bot.agentic_enabled = True
+
+    decision = await intent.decide(bot, "ok", HISTORY, SETTING_DEFAULTS,
+                                   {**ALL_OFF, "tools": True},
+                                   understand_fn=understood("chat", "ok"))
+
+    assert decision.is_question is True

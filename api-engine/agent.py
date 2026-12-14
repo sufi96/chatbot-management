@@ -27,6 +27,9 @@ SYSTEM = ("You can call tools to look things up for the visitor. Call a tool onl
 
 LEAD = "Results from the systems this bot is connected to:"
 
+REPLY_LEAD = ("The tools round wrote this reply to the visitor and called no tool. "
+              "Ask the visitor what it asks, or answer from it, in your own words.")
+
 EXCERPT = 500
 
 HISTORY_TURNS = 6
@@ -83,6 +86,13 @@ class AgentResult:
     # A call answered 404: the system has no such record. Said plainly, or the
     # answer model fills the silence with a status it made up.
     not_found: bool = False
+    # The reply the round wrote when it called no tool: usually the question
+    # ask_visitor exists for, written as prose instead — or an answer of its
+    # own. Kept when the round called nothing; thrown away, a question the
+    # model was asking the visitor became "nothing found".
+    reply: str = ""
+    # The reply read as instructions, and was withheld from the answer.
+    reply_flag: bool = False
 
 
 def _strip(schema):
@@ -118,6 +128,14 @@ async def tools_for(session, bot) -> list[Tool]:
     return [Tool(id=row.id, name=row.name, description=row.description or "",
                  parameters=row.parameters or {}, writes=bool(row.writes), connector=connector, row=row)
             for row, connector in rows.all()]
+
+
+def _prose(reply) -> str:
+    """The reply message's text, whatever shape its content came in."""
+    content = (reply or {}).get("content")
+    if isinstance(content, list):
+        content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
+    return str(content or "").strip()
 
 
 def _arguments(raw) -> dict | None:
@@ -165,6 +183,14 @@ async def run(bot, message: str, tools: list[Tool], endpoint, ask=None, call=Non
         rounds += 1
         reply = await ask(base_url, api_key, model, messages, schemas)
         if not reply or not reply.get("tool_calls"):
+            # A reply with no tool call is the round's answer when the round
+            # called nothing: ask_visitor's question in prose, or an answer of
+            # its own. Kept here, screened like a tool result; after calls, the
+            # results are the material and the draft reply is noise.
+            text = _prose(reply)
+            if text and not result.calls:
+                result.reply = text
+                result.reply_flag = shield.detect(text).found
             break
 
         messages.append({"role": "assistant", "content": reply.get("content"),

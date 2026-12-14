@@ -10,6 +10,7 @@ from sqlalchemy import select
 import dbquery
 import explain
 import shield
+import spotlight
 import websearch
 from kb import expansion as expansion_module
 from kb import rerank
@@ -171,20 +172,32 @@ async def tools(session, bot, message: str, settings: dict, run=None, load=None,
 
     if log is not None:
         log.extend([*result.loaded, *result.calls])
+        if result.reply:
+            # The round ended in prose: logged like a call, so the operator can
+            # see what the model said when it called nothing.
+            log.append(agent.CallRecord(None, "(no tool call)", {}, "replied",
+                                        flag=shield.FLAG if result.reply_flag else None,
+                                        excerpt=result.reply[:agent.EXCERPT]))
 
     # Built-ins (date, asking for a person) inform the answer but are no source
     # a visitor should see named under it.
     answered = [c for c in result.calls if c.status == "ran" and not c.flag
                 and not (c.tool and c.tool.local)]
 
+    # A round that called nothing and wrote prose: the answer's material when no
+    # tool result is. A flagged reply is the log's, not the visitor's.
+    context_block = result.context_block
+    if not context_block and result.reply and not result.reply_flag:
+        context_block = spotlight.wrap(agent.REPLY_LEAD, result.reply)
+
     return SourceResult(
         kind="tools",
-        context_block=result.context_block,
+        context_block=context_block,
         citations=[{"n": i + 1, "title": f"{c.tool.connector.name}: {c.name}"}
                    for i, c in enumerate(answered)],
         guidance=result.guidance,
         ask=result.question,
         system_failed=result.system_failed,
         not_found=result.not_found,
-        has_content=(bool(result.context_block) or result.pending is not None or bool(result.guidance)
+        has_content=(bool(context_block) or result.pending is not None or bool(result.guidance)
                      or bool(result.question) or result.system_failed or result.not_found))

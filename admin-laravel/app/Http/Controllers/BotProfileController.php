@@ -326,6 +326,13 @@ class BotProfileController extends Controller
         }
         unset($validated['welcome_blocks_json']);
 
+        // The sites allowed to load the widget belong to the workspace. Only
+        // a system admin sees the field, and only theirs is taken.
+        if ($request->has('allowed_origins') && $request->user()->canManageSystem($bot->system_id, 'system_admin')) {
+            $request->validate(['allowed_origins' => ['nullable', 'string', 'max:2000']]);
+            $bot->system->update(['allowed_origins' => trim((string) $request->input('allowed_origins')) ?: '*']);
+        }
+
         $bot->update($validated);
 
         return redirect()->route('bots.edit', $bot->id)->with('success', 'Bot profile updated successfully!');

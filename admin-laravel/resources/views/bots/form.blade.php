@@ -760,10 +760,24 @@
                                     </ol>
 
                                     <div>
-                                        <div class="kv">
-                                            <span class="kv-key">Sites allowed to load it</span>
-                                            <span class="kv-val">{{ $bot->system->allowed_origins ?? '*' }}</span>
-                                        </div>
+                                        {{-- The list belongs to the workspace, so a system admin
+                                             changes it here for every bot in it. --}}
+                                        @if(auth()->user()->canManageSystem($bot->system_id, 'system_admin'))
+                                            <div class="mb-3">
+                                                <label for="allowed_origins" class="form-label mb-1">Sites allowed to load it</label>
+                                                <input type="text" id="allowed_origins" name="allowed_origins"
+                                                       class="form-control form-control-sm font-monospace @error('allowed_origins') is-invalid @enderror"
+                                                       value="{{ old('allowed_origins', $bot->system->allowed_origins ?? '*') }}"
+                                                       placeholder="* or https://shop.example.com">
+                                                @error('allowed_origins')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                                <div class="form-text">Comma-separate several, or use <code>*</code> for any site. Shared by every bot in this workspace.</div>
+                                            </div>
+                                        @else
+                                            <div class="kv">
+                                                <span class="kv-key">Sites allowed to load it</span>
+                                                <span class="kv-val">{{ $bot->system->allowed_origins ?? '*' }}</span>
+                                            </div>
+                                        @endif
                                         <div class="kv">
                                             <span class="kv-key">Style isolation</span>
                                             <span class="kv-val">Shadow DOM</span>

@@ -257,7 +257,7 @@
                         <div class="col-12 col-md-6">
                             <label for="header_image_input" class="form-label mb-1">Header picture <span class="text-muted fw-normal">(optional)</span></label>
                         <x-info-tip text="Behind the title, shown as uploaded. If the text is hard to read, lower the opacity or change the text colour. PNG, JPG, GIF, SVG or WebP, up to 2 MB." />
-                            <input type="file" name="header_image" id="header_image_input" accept=".png,.jpg,.jpeg,.gif,.svg,.webp"
+                            <input type="file" name="header_image" id="header_image_input" accept=".png,.jpg,.jpeg,.gif,.webp"
                                    class="form-control form-control-sm"
                                    onchange="previewBackground(this, 'header')">
                             @if($bot->widget_header_image_url)
@@ -275,7 +275,7 @@
                         <div class="col-12 col-md-6">
                             <label for="background_image_input" class="form-label mb-1">Background picture <span class="text-muted fw-normal">(optional)</span></label>
                         <x-info-tip text="Behind the messages. The colour shows while the picture loads and wherever it is transparent. PNG, JPG, GIF, SVG or WebP, up to 2 MB." />
-                            <input type="file" name="background_image" id="background_image_input" accept=".png,.jpg,.jpeg,.gif,.svg,.webp"
+                            <input type="file" name="background_image" id="background_image_input" accept=".png,.jpg,.jpeg,.gif,.webp"
                                    class="form-control form-control-sm"
                                    onchange="previewBackground(this, 'body')">
                             @if($bot->widget_background_image_url)
@@ -331,7 +331,7 @@
                             <p class="text-muted mb-2" style="font-size: 0.75rem;">The floating button before anyone opens the chat.</p>
 
                             <label for="launcher_icon_input" class="visually-hidden">Launcher image</label>
-                            <input type="file" name="launcher_icon" id="launcher_icon_input" accept=".png,.jpg,.jpeg,.gif,.svg,.webp"
+                            <input type="file" name="launcher_icon" id="launcher_icon_input" accept=".png,.jpg,.jpeg,.gif,.webp"
                                    class="form-control form-control-sm"
                                    onchange="previewUpload(this, 'prevLauncherImg', 'prevLauncherDefault')">
 
@@ -368,7 +368,7 @@
                             <p class="text-muted mb-2" style="font-size: 0.75rem;">The same button once the chat is open. Leave it empty for a plain cross.</p>
 
                             <label for="close_icon_input" class="visually-hidden">Close image</label>
-                            <input type="file" name="close_icon" id="close_icon_input" accept=".png,.jpg,.jpeg,.gif,.svg,.webp"
+                            <input type="file" name="close_icon" id="close_icon_input" accept=".png,.jpg,.jpeg,.gif,.webp"
                                    class="form-control form-control-sm"
                                    onchange="previewUpload(this, 'prevCloseImg', 'prevCloseDefault')">
 
@@ -413,7 +413,7 @@
                         <div class="col-12 col-md-6">
 
                             <label for="bot_avatar_input" class="visually-hidden">Avatar image</label>
-                            <input type="file" name="bot_avatar" id="bot_avatar_input" accept=".png,.jpg,.jpeg,.gif,.svg,.webp"
+                            <input type="file" name="bot_avatar" id="bot_avatar_input" accept=".png,.jpg,.jpeg,.gif,.webp"
                                    class="form-control form-control-sm"
                                    onchange="previewUpload(this, 'prevAvatarImg', 'prevAvatarDefault', 'prevMiniAvatarImg')">
 
@@ -439,7 +439,7 @@
                         <div class="col-12 col-md-6">
                             <label for="character_image_input" class="form-label small mb-1">Character beside the chat</label>
                             <x-info-tip text="A tall picture with a transparent background, standing outside the open chat on the side facing the page. Hidden on phones. PNG, JPG, GIF, SVG or WebP, up to 2 MB." />
-                            <input type="file" name="character_image" id="character_image_input" accept=".png,.jpg,.jpeg,.gif,.svg,.webp"
+                            <input type="file" name="character_image" id="character_image_input" accept=".png,.jpg,.jpeg,.gif,.webp"
                                    class="form-control form-control-sm @error('character_image') is-invalid @enderror">
                             @error('character_image')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             @if($bot->widget_character_url)

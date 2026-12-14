@@ -85,28 +85,28 @@ class BotProfileController extends Controller
             'widget_primary_color' => ['required', 'string', 'max:20'],
             'widget_header_color' => ['nullable', 'string', 'max:20'],
             'widget_header_text_color' => ['nullable', 'string', 'max:20'],
-            'header_image' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,svg,webp', 'max:2048'],
+            'header_image' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,webp', 'max:2048'],
             'header_image_opacity' => ['nullable', 'integer', 'min:0', 'max:100'],
             'widget_background_color' => ['nullable', 'string', 'max:20'],
-            'background_image' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,svg,webp', 'max:2048'],
+            'background_image' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,webp', 'max:2048'],
             'background_image_opacity' => ['nullable', 'integer', 'min:0', 'max:100'],
             'widget_position' => ['required', 'in:bottom-right,bottom-left'],
-            'launcher_icon' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,svg,webp', 'max:2048'],
+            'launcher_icon' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,webp', 'max:2048'],
             'launcher_shape' => ['nullable', 'string', 'in:circle,circle_transparent,transparent_fit,cutout_circle,cutout_ring'],
             'launcher_size' => ['nullable', 'integer', 'min:40', 'max:160'],
-            'close_icon' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,svg,webp', 'max:2048'],
+            'close_icon' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,webp', 'max:2048'],
             'close_shape' => ['nullable', 'string', 'in:circle,circle_transparent,transparent_fit,cutout_circle,cutout_ring'],
             'close_size' => ['nullable', 'integer', 'min:32', 'max:120'],
-            'bot_avatar' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,svg,webp', 'max:2048'],
+            'bot_avatar' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,webp', 'max:2048'],
             'avatar_shape' => ['nullable', 'string', 'in:circle,circle_transparent,transparent_fit,cutout_circle,cutout_ring'],
             'is_active' => ['nullable', 'boolean'],
             'offline_mode' => ['nullable', 'in:hide,message'],
             'offline_message' => ['nullable', 'string', 'max:1000'],
             'offline_subtitle' => ['nullable', 'string', 'max:120'],
             'offline_hours' => ['nullable', 'string', 'max:160'],
-            'offline_icon' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,svg,webp', 'max:2048'],
+            'offline_icon' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,webp', 'max:2048'],
             'offline_launcher_shape' => ['nullable', 'string', 'in:circle,circle_transparent,transparent_fit,cutout_circle,cutout_ring'],
-            'offline_close_icon' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,svg,webp', 'max:2048'],
+            'offline_close_icon' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,webp', 'max:2048'],
             'offline_close_shape' => ['nullable', 'string', 'in:circle,circle_transparent,transparent_fit,cutout_circle,cutout_ring'],
         ] + $this->offlineStyleRules());
 
@@ -205,30 +205,30 @@ class BotProfileController extends Controller
             'widget_primary_color' => ['required', 'string', 'max:20'],
             'widget_header_color' => ['nullable', 'string', 'max:20'],
             'widget_header_text_color' => ['nullable', 'string', 'max:20'],
-            'header_image' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,svg,webp', 'max:2048'],
+            'header_image' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,webp', 'max:2048'],
             'header_image_opacity' => ['nullable', 'integer', 'min:0', 'max:100'],
             'widget_background_color' => ['nullable', 'string', 'max:20'],
-            'background_image' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,svg,webp', 'max:2048'],
+            'background_image' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,webp', 'max:2048'],
             'background_image_opacity' => ['nullable', 'integer', 'min:0', 'max:100'],
             'widget_position' => ['required', 'in:bottom-right,bottom-left'],
-            'launcher_icon' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,svg,webp', 'max:2048'],
+            'launcher_icon' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,webp', 'max:2048'],
             'launcher_shape' => ['nullable', 'string', 'in:circle,circle_transparent,transparent_fit,cutout_circle,cutout_ring'],
             'launcher_size' => ['nullable', 'integer', 'min:40', 'max:160'],
-            'close_icon' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,svg,webp', 'max:2048'],
+            'close_icon' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,webp', 'max:2048'],
             'close_shape' => ['nullable', 'string', 'in:circle,circle_transparent,transparent_fit,cutout_circle,cutout_ring'],
             'close_size' => ['nullable', 'integer', 'min:32', 'max:120'],
-            'bot_avatar' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,svg,webp', 'max:2048'],
+            'bot_avatar' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,webp', 'max:2048'],
             'avatar_shape' => ['nullable', 'string', 'in:circle,circle_transparent,transparent_fit,cutout_circle,cutout_ring'],
             'is_active' => ['nullable', 'boolean'],
             'offline_mode' => ['nullable', 'in:hide,message'],
             'offline_message' => ['nullable', 'string', 'max:1000'],
             'offline_subtitle' => ['nullable', 'string', 'max:120'],
             'offline_hours' => ['nullable', 'string', 'max:160'],
-            'offline_icon' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,svg,webp', 'max:2048'],
+            'offline_icon' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,webp', 'max:2048'],
             'offline_launcher_shape' => ['nullable', 'string', 'in:circle,circle_transparent,transparent_fit,cutout_circle,cutout_ring'],
-            'offline_close_icon' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,svg,webp', 'max:2048'],
+            'offline_close_icon' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,webp', 'max:2048'],
             'offline_close_shape' => ['nullable', 'string', 'in:circle,circle_transparent,transparent_fit,cutout_circle,cutout_ring'],
-            'character_image' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,svg,webp', 'max:2048'],
+            'character_image' => ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,webp', 'max:2048'],
             'welcome_layout' => ['nullable', 'in:single,pages'],
             'welcome_start_label' => ['nullable', 'string', 'max:60'],
             'welcome_blocks_json' => ['nullable', 'string', 'max:60000', 'json'],
@@ -347,7 +347,7 @@ class BotProfileController extends Controller
         $bot = BotProfile::findOrFail($id);
         abort_unless($request->user()->canManageSystem($bot->system_id, 'editor'), 403);
 
-        $request->validate(['image' => ['required', 'image', 'mimes:png,jpg,jpeg,gif,svg,webp', 'max:2048']]);
+        $request->validate(['image' => ['required', 'image', 'mimes:png,jpg,jpeg,gif,webp', 'max:2048']]);
         $path = $request->file('image')->store('bots/welcome', 'public');
 
         return response()->json(['url' => asset('storage/' . $path)]);
@@ -423,7 +423,7 @@ class BotProfileController extends Controller
             $rules["offline_style.{$part}_image_opacity"] = ['nullable', 'integer', 'min:0', 'max:100'];
         }
         foreach (self::OFFLINE_STYLE_FILES as $field) {
-            $rules[$field] = ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,svg,webp', 'max:2048'];
+            $rules[$field] = ['nullable', 'image', 'mimes:png,jpg,jpeg,gif,webp', 'max:2048'];
         }
         return $rules;
     }

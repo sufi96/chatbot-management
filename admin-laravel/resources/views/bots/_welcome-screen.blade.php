@@ -147,7 +147,7 @@
             wrap.appendChild(check(block, 'must_agree', 'Visitor must tick to agree'));
             wrap.appendChild(input(block, 'agree_label', 'Agree label', { placeholder: 'I have read and agree' }));
         } else if (block.type === 'image') {
-            var file = el('input', { type: 'file', class: 'form-control form-control-sm', accept: '.png,.jpg,.jpeg,.gif,.svg,.webp', 'aria-label': 'Upload an image' });
+            var file = el('input', { type: 'file', class: 'form-control form-control-sm', accept: '.png,.jpg,.jpeg,.gif,.webp', 'aria-label': 'Upload an image' });
             var status = el('span', { class: 'small text-muted ms-2' });
             var thumb = el('img', { class: 'welcome-block-thumb', alt: '' });
             if (block.url) { thumb.src = block.url; } else { thumb.style.display = 'none'; }

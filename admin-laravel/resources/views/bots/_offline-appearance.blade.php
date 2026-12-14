@@ -119,7 +119,7 @@
                     </div>
 
                     <label for="offline_{{ $part }}_image_input" class="form-label mt-3 mb-1">{{ $partName }} picture <span class="text-muted fw-normal">(optional)</span></label>
-                    <input type="file" name="offline_{{ $part }}_image" id="offline_{{ $part }}_image_input" accept=".png,.jpg,.jpeg,.gif,.svg,.webp"
+                    <input type="file" name="offline_{{ $part }}_image" id="offline_{{ $part }}_image_input" accept=".png,.jpg,.jpeg,.gif,.webp"
                            class="form-control form-control-sm" onchange="previewOfflineUpload(this, '{{ $partPreview }}')">
                     @if(!empty($offStyle["{$part}_image"]))
                         <div class="mt-2 d-flex align-items-center gap-2 p-2" style="border: 1px solid var(--border); border-radius: var(--r-sm);">
@@ -161,7 +161,7 @@
                     <p class="text-muted mb-2" style="font-size: 0.75rem;">{{ $btnHint }}</p>
 
                     <label for="{{ $field }}_input" class="visually-hidden">Offline {{ strtolower($btnName) }} image</label>
-                    <input type="file" name="{{ $field }}" id="{{ $field }}_input" accept=".png,.jpg,.jpeg,.gif,.svg,.webp"
+                    <input type="file" name="{{ $field }}" id="{{ $field }}_input" accept=".png,.jpg,.jpeg,.gif,.webp"
                            class="form-control form-control-sm" onchange="previewOfflineUpload(this, '{{ $key }}')">
                     @if($bot->$column)
                         <div class="mt-2 d-flex align-items-center gap-2 p-2" style="border: 1px solid var(--border); border-radius: var(--r-sm);">
@@ -224,7 +224,7 @@
 
                 <div class="mt-3" data-avatar-source="image" @if($avatarSource !== 'image') hidden @endif>
                     <label for="offline_avatar_input" class="form-label mb-1">Picture</label>
-                    <input type="file" name="offline_avatar" id="offline_avatar_input" accept=".png,.jpg,.jpeg,.gif,.svg,.webp"
+                    <input type="file" name="offline_avatar" id="offline_avatar_input" accept=".png,.jpg,.jpeg,.gif,.webp"
                            class="form-control form-control-sm" onchange="previewOfflineUpload(this, 'prevOfflineAvatarImg')">
                     @if(!empty($offStyle['avatar_image']))
                         <div class="mt-2 d-flex align-items-center gap-2 p-2" style="border: 1px solid var(--border); border-radius: var(--r-sm);">

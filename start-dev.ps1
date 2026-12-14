@@ -12,6 +12,10 @@ $TtsDir = Join-Path $ScriptDir "tts-server"
 . (Join-Path $ScriptDir "dev-secrets.ps1")
 . (Join-Path $ScriptDir "dev-tts.ps1")
 
+# start-stg.bat sets STG_HOST=0.0.0.0 so the portal, engine and widget are
+# reachable from the intranet; a plain start-dev leaves them on this machine.
+$ServiceHost = if ($env:STG_HOST) { $env:STG_HOST } else { "127.0.0.1" }
+
 function Test-PortOpen {
     param([string]$TargetHost, [int]$Port)
     $client = New-Object System.Net.Sockets.TcpClient
@@ -206,11 +210,11 @@ Write-Host "      A console window opens per service. Leave them be." -Foregroun
 # A developer machine: the engine may fall back to SQLite when PostgreSQL is
 # not running. Production leaves APP_ENV unset and fails fast instead.
 $env:APP_ENV = "development"
-$ApiProcess = Start-Process -FilePath $PythonExe -ArgumentList "-m uvicorn main:app --host 127.0.0.1 --port 8000 --reload" -WorkingDirectory $ApiDir -PassThru
-$PhpProcess = Start-Process -FilePath "php" -ArgumentList "artisan serve --host=127.0.0.1 --port=8080" -WorkingDirectory $LaravelDir -PassThru
+$ApiProcess = Start-Process -FilePath $PythonExe -ArgumentList "-m uvicorn main:app --host $ServiceHost --port 8000 --reload" -WorkingDirectory $ApiDir -PassThru
+$PhpProcess = Start-Process -FilePath "php" -ArgumentList "artisan serve --host=$ServiceHost --port=8080" -WorkingDirectory $LaravelDir -PassThru
 # No --reload: a reload would drop the loaded voice models.
 $TtsProcess = if ($TtsPython) {
-    Start-Process -FilePath $TtsPython -ArgumentList "-m uvicorn app:app --host 127.0.0.1 --port $TtsPort" -WorkingDirectory $TtsDir -PassThru
+    Start-Process -FilePath $TtsPython -ArgumentList "-m uvicorn app:app --host $ServiceHost --port $TtsPort" -WorkingDirectory $TtsDir -PassThru
 }
 
 # ---------------------------------------------------------------

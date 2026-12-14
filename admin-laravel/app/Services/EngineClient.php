@@ -19,10 +19,18 @@ class EngineClient
         return rtrim(env('ENGINE_BASE_URL', 'http://localhost:8000'), '/');
     }
 
-    /** Where the browser should fetch engine-served assets from. */
+    /**
+     * Where the browser should fetch engine-served assets from. The callers
+     * are all browser-side (the status badge, the scripts a transcript page
+     * loads), so the address must be one the operator's machine can reach.
+     * API_HOST_URL is that address; ENGINE_BASE_URL is for this portal's own
+     * server-side calls and is usually a localhost that means nothing on
+     * another PC — a remote operator would then poll its own port 8000 and
+     * see the engine as Offline forever.
+     */
     public static function baseUrl(): string
     {
-        return self::base();
+        return rtrim(env('API_HOST_URL', self::base()), '/');
     }
 
     private static function request()

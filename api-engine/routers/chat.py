@@ -232,6 +232,11 @@ def portal_origin_allowed(origin: str, portal_base_url: str) -> bool:
     answers the console and nothing else: a site that learns its id cannot
     borrow the platform's model. localhost and 127.0.0.1 count as one host, as
     they do for workspace allowlists.
+
+    The base may list more than one address, comma-separated, like a workspace
+    allowlist: an intranet install is reached at localhost from the server's
+    own keyboard and at the machine's LAN address from every other PC, and one
+    address cannot be both.
     """
     from urllib.parse import urlsplit
 
@@ -241,7 +246,11 @@ def portal_origin_allowed(origin: str, portal_base_url: str) -> bool:
         port = parts.port or {"http": 80, "https": 443}.get(parts.scheme)
         return (parts.scheme, host, port)
 
-    return bool(origin) and key(origin) == key(portal_base_url)
+    if not origin:
+        return False
+    wanted = key(origin)
+    return any(key(base) == wanted
+               for base in portal_base_url.split(",") if base.strip())
 
 
 def check_origin(bot, system, origin_header: str, exempt: bool = False) -> None:

@@ -400,6 +400,21 @@ def test_the_console_origin_check_matches_the_portal_only():
     assert not chat.portal_origin_allowed("", portal)
 
 
+def test_the_console_origin_check_accepts_a_list_of_console_addresses():
+    # An intranet install: the console at localhost on the server's own
+    # keyboard, and at the machine's LAN address from every other PC.
+    portal = "http://localhost:8080, http://172.20.1.159:8080"
+
+    assert chat.portal_origin_allowed("http://localhost:8080", portal)
+    assert chat.portal_origin_allowed("http://127.0.0.1:8080", portal)
+    assert chat.portal_origin_allowed("http://172.20.1.159:8080", portal)
+    assert not chat.portal_origin_allowed("http://172.20.1.159:9000", portal)
+    assert not chat.portal_origin_allowed("https://shop.example.com", portal)
+    assert not chat.portal_origin_allowed("", portal)
+    # A single address is still one address: the list is optional.
+    assert chat.portal_origin_allowed("http://localhost:8080", "http://localhost:8080")
+
+
 async def post_from(factory, origin, bot_id):
     app = FastAPI()
     app.include_router(chat.router)
@@ -419,7 +434,8 @@ async def post_from(factory, origin, bot_id):
 async def test_the_console_assistant_answers_only_inside_the_console(factory, monkeypatch):
     monkeypatch.setattr(chat.LLMAdapter, "stream_chat", answering("Hi."))
     monkeypatch.setattr(chat.app_settings, "PORTAL_BASE_URL", "http://admin:8080")
-    monkeypatch.setattr(chat.app_settings, "CONSOLE_ORIGIN", "http://localhost:8080")
+    monkeypatch.setattr(chat.app_settings, "CONSOLE_ORIGIN",
+                        "http://localhost:8080, http://172.20.1.159:8080")
     async with factory() as session:
         session.add(BotProfile(id="bot_console_assistant", system_id=None, name="Console Assistant",
                                provider_id="aip_1", model_name="qwen3.5:4b",
@@ -429,6 +445,8 @@ async def test_the_console_assistant_answers_only_inside_the_console(factory, mo
     assert (await post_from(factory, "https://shop.example.com", "bot_console_assistant")).status_code == 403
     assert (await post_from(factory, "", "bot_console_assistant")).status_code == 403
     assert (await post_from(factory, "http://127.0.0.1:8080", "bot_console_assistant")).status_code == 200
+    # The console from another PC on the intranet is the console too.
+    assert (await post_from(factory, "http://172.20.1.159:8080", "bot_console_assistant")).status_code == 200
 
 
 def stages(events):

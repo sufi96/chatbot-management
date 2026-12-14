@@ -184,23 +184,6 @@ class EngineClient
     }
 
     /**
-     * A fifteen-minute token that lets the Behaviour page's own widget see the
-     * bot's tool calls. The engine checks it with the same secret; see
-     * api-engine/trace_token.py. Null when no secret is set.
-     */
-    public static function traceToken(string $botId): ?string
-    {
-        $secret = (string) env('ENGINE_ADMIN_TOKEN', '');
-        if ($secret === '') {
-            return null;
-        }
-
-        $expires = time() + 900;
-
-        return $expires . '.' . hash_hmac('sha256', "{$botId}|{$expires}", $secret);
-    }
-
-    /**
      * Each passage's influence on one answer, measured by the engine by
      * writing the answer again without it. A model call per passage plus two,
      * so the wait is long; the engine keeps the result on the message.

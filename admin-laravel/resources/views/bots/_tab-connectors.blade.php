@@ -100,10 +100,10 @@
                                 @if($tool->writes)
                                     <span class="badge text-bg-warning ms-1">Writes</span>
                                 @endif
-                                @if($tool->description)
-                                    <span class="text-muted">· {{ \Illuminate\Support\Str::limit($tool->description, 80) }}</span>
-                                @endif
                             </label>
+                            @if($tool->description)
+                                @include('bots._about', ['text' => $tool->description])
+                            @endif
                         </div>
                     @endforeach
                 @empty
@@ -171,7 +171,6 @@
                            id="skill_{{ $skill->id }}" @checked(in_array($skill->id, $tickedSkills, true))>
                     <label class="form-check-label small" for="skill_{{ $skill->id }}">
                         <span class="figure-mono">{{ $skill->name }}</span>
-                        <span class="text-muted">· {{ \Illuminate\Support\Str::limit($skill->description, 80) }}</span>
                         @if(($skill->mode ?? 'progressive') === 'always')
                             <span class="badge text-bg-info ms-1" title="Added to every answer">always on</span>
                         @endif
@@ -180,6 +179,9 @@
                                   title="Offered once the bot has these operations">needs: {{ implode(', ', $missing) }}</span>
                         @endif
                     </label>
+                    @if($skill->description)
+                        @include('bots._about', ['text' => $skill->description])
+                    @endif
                 </div>
             @empty
                 <p class="text-muted small help-keep mb-0">

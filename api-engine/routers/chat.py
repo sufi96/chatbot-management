@@ -31,7 +31,6 @@ import leak
 import roles
 import shield
 import sources
-import trace_token
 import visitor
 import connectors
 from kb.embedding import client_for as embedding_client_for
@@ -115,17 +114,6 @@ async def always_on_rules(db, bot) -> str:
     return "\n\nAlways follow these rules from the operator:\n" + "\n\n".join(skill.body for skill in rules)
 
 
-def trace_line(record) -> str:
-    """One line of the test chat's trace: a skill loaded, or a call and how it went."""
-    if record.status == "loaded":
-        return f"Loaded skill {(record.arguments or {}).get('name', '')}"
-    if record.status == "asked":
-        return f"Asked the visitor: {(record.arguments or {}).get('question', '')}"[:300]
-    args = ", ".join(f"{k}={v}" for k, v in (record.arguments or {}).items())
-    flag = f" (flagged: {record.flag})" if record.flag else ""
-    return f"{record.name}({args}) → {record.status.replace('_', ' ')}{flag}"[:300]
-
-
 def action_summary(record) -> str:
     """What a change waiting on the visitor will do, in one line for the Confirm card."""
     what = (record.tool.description if record.tool else "") or record.name
@@ -195,8 +183,6 @@ class ChatStreamRequest(BaseModel):
     # What the browser says came before. Read only when the install trusts it
     # or the caller holds the admin token; see history.py.
     history: Optional[List[Dict[str, str]]] = []
-    # Set only by the portal's own test chat; see trace_token.py.
-    trace_token: Optional[str] = None
     # Sent by the console assistant's widget: who is signed in to the console.
     # Passed to the portal unread; see console_tools.py.
     console_token: Optional[str] = Field(None, max_length=4000)
@@ -854,10 +840,6 @@ async def answer_stream(req: ChatStreamRequest, request: Request, db: AsyncSessi
             sources_event = f"data: {json.dumps(payload)}\n\n"
             if not holding:
                 yield sources_event
-        if tool_log and trace_token.valid(req.trace_token, bot.id, app_settings.ADMIN_API_TOKEN,
-                                          int(time.time())):
-            for record in tool_log:
-                yield f"data: {json.dumps({'type': 'trace', 'text': trace_line(record)})}\n\n"
         if confirm_event:
             yield f"data: {json.dumps(confirm_event)}\n\n"
         yield status("writing")
@@ -1085,3 +1067,48 @@ async def decide_action(action_id: str, req: ActionDecision, request: Request,
     await db.commit()
 
     return {"status": action.status, "text": text}
+
+
+# The most a refreshed widget redraws. The bot itself reads far fewer turns
+# (history.MAX_TURNS); this is only what the visitor sees again.
+HISTORY_MESSAGES = 100
+
+
+class HistoryRequest(BaseModel):
+    bot_id: str
+    session_id: str = Field(pattern=SESSION_ID_PATTERN)
+
+
+@router.post("/history")
+async def conversation_history(req: HistoryRequest, request: Request,
+                               db: AsyncSession = Depends(get_db)):
+    """The conversation so far, for a widget reloaded in the same tab.
+
+    The bot already remembers this conversation by its session, so a widget
+    that showed an empty chat would have the visitor think it had started
+    over. A POST, so the session id, which is the key to the conversation,
+    stays out of URLs and access logs. Only what the visitor was shown comes
+    back: what an output rule withheld stays in the records.
+    """
+    ratelimit.chat_limits().check(ratelimit.client_ip(request), None)
+
+    bot = (await db.execute(select(BotProfile).where(
+        BotProfile.id == req.bot_id, BotProfile.is_active.is_(True),
+        BotProfile.deleted_at.is_(None)))).scalars().first()
+    if not bot:
+        raise HTTPException(status_code=404, detail="Bot profile not found or inactive")
+    system = (await db.execute(select(System).where(System.id == bot.system_id))).scalars().first()
+    check_origin(bot, system, request.headers.get("origin", ""))
+
+    rows = (await db.execute(
+        select(ChatMessage.sender, ChatMessage.content, ChatMessage.created_at)
+        .join(ChatConversation, ChatConversation.id == ChatMessage.conversation_id)
+        .where(ChatConversation.bot_id == bot.id, ChatConversation.session_id == req.session_id,
+               ChatMessage.sender.in_(history.ROLES))
+        .order_by(ChatMessage.created_at.desc())
+        .limit(HISTORY_MESSAGES))).all()
+
+    return {"messages": [
+        {"role": row.sender, "content": row.content,
+         "at": row.created_at.isoformat() + "Z" if row.created_at else None}
+        for row in reversed(rows) if (row.content or "").strip()]}

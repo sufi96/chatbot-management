@@ -1126,6 +1126,18 @@ input:checked + .bot-power-opt.is-opt-idle { color: #fff; background: var(--text
 .card-manage-link { font-size: 0.78125rem; font-weight: 600; white-space: nowrap; text-decoration: none; }
 .card-manage-link:hover { text-decoration: underline; }
 
+/* What a tool or skill does, under its name (bots/_about.blade.php). A long
+   one shows its start; "more" opens the whole text in place. */
+.item-about { font-size: 0.78125rem; color: var(--text-muted); overflow-wrap: anywhere; }
+.item-about summary { list-style: none; cursor: pointer; }
+.item-about summary::-webkit-details-marker { display: none; }
+.item-about-toggle { color: var(--accent); font-weight: 600; white-space: nowrap; }
+.item-about-toggle::before { content: "more"; }
+.item-about summary:hover .item-about-toggle { text-decoration: underline; }
+.item-about[open] .item-about-short { display: none; }
+.item-about[open] .item-about-toggle::before { content: "less"; }
+.item-about-full { white-space: pre-line; margin-top: 2px; }
+
 /* Sticky action bar for long settings forms. Follows the column down so
    Save is always reachable without scrolling to the bottom. Only as wide as
    its contents and kept to the left, so it never runs under the chat

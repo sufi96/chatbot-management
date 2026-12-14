@@ -18,9 +18,6 @@
     }
 
     var botId = scriptTag.getAttribute("data-bot-id");
-    // Only the portal's own test chat has one; it lets the engine send a line
-    // per tool call and loaded skill. See api-engine/trace_token.py.
-    var traceToken = scriptTag.getAttribute("data-trace-token") || null;
     // Only the console assistant has one: who is signed in to the console, so
     // its tools run with that person's rights. Passed along unread; see
     // api-engine/console_tools.py.
@@ -1046,15 +1043,6 @@
             transform: translateY(0);
         }
 
-        /* What an answer drew on. Titles only: a visitor never sees chunk
-           contents or internal ids. */
-        .message-trace {
-            margin-bottom: 4px;
-            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-            font-size: 11px;
-            opacity: 0.7;
-        }
-
         .message-confirm {
             margin-top: 6px;
             padding: 8px 10px;
@@ -1861,7 +1849,8 @@
         bubble.classList.add("rendered");
     }
 
-    function appendMessage(sender, text) {
+    // when: the time to show, for a message redrawn from the conversation so far.
+    function appendMessage(sender, text, when) {
         var row = document.createElement("div");
         row.className = "message-row " + sender;
 
@@ -1891,7 +1880,7 @@
 
         var time = document.createElement("div");
         time.className = "message-time";
-        var now = new Date();
+        var now = when instanceof Date && !isNaN(when) ? when : new Date();
         time.textContent = now.getHours().toString().padStart(2, "0") + ":" + now.getMinutes().toString().padStart(2, "0");
 
         contentWrapper.appendChild(bubble);
@@ -1945,21 +1934,6 @@
                  '<path d="M12 18v4"/>'
         }
     };
-
-    /** One line of the test chat's trace, under the answer it belongs to. */
-    function showTrace(bubble, text) {
-        var wrapper = bubble && bubble.parentNode;
-        if (!wrapper || !text) return;
-        var box = wrapper.querySelector(".message-trace");
-        if (!box) {
-            box = document.createElement("div");
-            box.className = "message-trace";
-            wrapper.insertBefore(box, bubble);
-        }
-        var line = document.createElement("div");
-        line.textContent = text;
-        box.appendChild(line);
-    }
 
     /**
      * Confirm and Cancel for a change a connected system would make. Nothing
@@ -2582,11 +2556,43 @@
     function startOrWelcome() {
         if (welcomeBlocks() && !welcome.started) {
             showWelcome();
-        } else {
-            wrapper.classList.remove("welcome-on");
-            welcomeScreen.hidden = true;
-            appendMessage("bot", greetingText());
+            return false;
         }
+        wrapper.classList.remove("welcome-on");
+        welcomeScreen.hidden = true;
+        appendMessage("bot", greetingText());
+        return true;
+    }
+
+    /**
+     * The conversation so far, after a refresh in the same tab. The engine
+     * remembers a conversation by its session, so an empty chat here would
+     * have the visitor think it had started over while the bot carried on.
+     * Drawn after the greeting and before anything sent while it loaded.
+     */
+    function restoreConversation() {
+        var greetingRow = typingIndicator.previousSibling;
+        fetch(apiHost + "/api/v1/chat/history", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ bot_id: botId, session_id: sessionId })
+        })
+            .then(function (res) { return res.ok ? res.json() : null; })
+            .then(function (data) {
+                var messages = (data && data.messages) || [];
+                if (!messages.length || !greetingRow || greetingRow.parentNode !== chatMessages) { return; }
+                var anchor = greetingRow.nextSibling;
+                var earlier = [];
+                messages.forEach(function (m) {
+                    var bubble = appendMessage(m.role === "assistant" ? "bot" : "user", m.content,
+                                               m.at ? new Date(m.at) : null);
+                    chatMessages.insertBefore(bubble.closest(".message-row"), anchor);
+                    earlier.push({ role: m.role, content: m.content });
+                });
+                messageHistory = earlier.concat(messageHistory);
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            })
+            .catch(function () { /* the chat still works; it just looks fresh */ });
     }
 
     /** The visitor's answers, once, with the first message after start. */
@@ -2899,8 +2905,9 @@
                 }
 
                 // The welcome screen first, when the bot has one and this
-                // chat has not started; otherwise the greeting.
-                startOrWelcome();
+                // chat has not started; otherwise the greeting, and the
+                // conversation so far when this tab already had one.
+                if (startOrWelcome() && !data.offline) { restoreConversation(); }
             })
             .catch(function (err) {
                 console.warn("[ChatbotWidget] Could not load remote bot config, using defaults:", err);
@@ -3257,7 +3264,6 @@
                 session_id: sessionId,
                 message: text,
                 history: messageHistory.slice(-10),
-                trace_token: traceToken,
                 console_token: consoleToken,
                 attachments: sending.map(function (f) { return f.id; }),
                 visitor_details: takeVisitorDetails()
@@ -3313,8 +3319,6 @@
                                 var parsed = JSON.parse(dataStr);
                                 if (parsed.type === "status") {
                                     showStatus(parsed.text);
-                                } else if (parsed.type === "trace") {
-                                    showTrace(botBubble, parsed.text);
                                 } else if (parsed.type === "confirm") {
                                     pendingConfirm = parsed;
                                 } else if (parsed.type === "file") {

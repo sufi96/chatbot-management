@@ -268,16 +268,21 @@ class AgenticSettingsTest extends TestCase
             ->assertSee('Billing dispute');
     }
 
-    public function test_the_test_chat_carries_a_trace_token_the_engine_can_check(): void
+    public function test_the_test_chat_shows_answers_only_not_the_calls_behind_them(): void
     {
-        $_SERVER['ENGINE_ADMIN_TOKEN'] = $_ENV['ENGINE_ADMIN_TOKEN'] = 'portal-token';
-        putenv('ENGINE_ADMIN_TOKEN=portal-token');
-
         $html = $this->actingAs($this->member('editor'))->get(route('bots.settings', ['bot_1', 'connectors']))->assertOk()->getContent();
 
-        $this->assertMatchesRegularExpression('/data-trace-token=\"(\d+)\.([0-9a-f]{64})\"/', $html);
-        preg_match('/data-trace-token=\"(\d+)\.([0-9a-f]{64})\"/', $html, $m);
-        $this->assertSame(hash_hmac('sha256', "bot_1|{$m[1]}", 'portal-token'), $m[2]);
-        $this->assertEqualsWithDelta(time() + 900, (int) $m[1], 5);
+        $this->assertStringNotContainsString('data-trace-token', $html);
+    }
+
+    public function test_a_long_tool_description_can_be_read_whole(): void
+    {
+        $long = 'Analitik tempahan bilik bagi satu bulan: jumlah tempahan, kadar kelulusan, '
+              . 'bilik paling kerap ditempah dan purata tempoh, dipecahkan mengikut jabatan.';
+        $this->tool('ctl_long', 'analitik_tempahan')->update(['description' => $long]);
+
+        $this->actingAs($this->member('editor'))->get(route('bots.settings', ['bot_1', 'connectors']))
+            ->assertOk()
+            ->assertSee('class="item-about-full">' . e($long) . '</div>', false);
     }
 }
